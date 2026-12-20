@@ -30,9 +30,9 @@
 
 | | |
 |---|---|
-| Jira | Data Center ‏10.x (تست‌شده روی 10.3) |
-| Jira Service Management | Data Center ‏10.x (تست‌شده روی 10.3) |
-| جاوا | 17 یا بالاتر (همان جاوای Jira 10) |
+| Jira | Data Center ‏11.x |
+| Jira Service Management | Data Center ‏11.x |
+| جاوا | 21 یا بالاتر (همان جاوای Jira 11) |
 
 ## نصب سریع
 
@@ -64,7 +64,7 @@ sudo systemctl start jira
 
 ## ساخت از کد منبع
 
-پیش‌نیازها: JDK 17 یا بالاتر، python3، و فایل‌های API خود Jira. فایل‌های Atlassian در این مخزن نیستند و از نصب Jira خودتان کپی می‌شوند.
+پیش‌نیازها: JDK 21 یا بالاتر، python3، و فایل‌های API خود Jira. فایل‌های Atlassian در این مخزن نیستند و از نصب Jira خودتان کپی می‌شوند.
 
 </div>
 
@@ -90,7 +90,7 @@ Jira و Atlassian نشان‌های تجاری Atlassian هستند و این پ
 ## English
 
 **Arass Tech Persian** is a free, open-source (MIT) app that adds a complete Persian (Farsi) experience to
-**Jira Software / Jira Service Management Data Center 10.x**: full translation (a new "Persian (Iran)" language),
+**Jira Software / Jira Service Management Data Center 11.x**: full translation (a new "Persian (Iran)" language),
 right-to-left layout for agents and the customer portal, the bundled Vazirmatn typeface, and Jalali (Shamsi) dates
 with a Jalali date picker. Data is still stored in Gregorian. English users are not affected.
 
@@ -98,5 +98,7 @@ with a Jalali date picker. Data is still stored in Gregorian. English users are 
 - **Install:** stop Jira, copy the jar into `<jira-home>/plugins/installed-plugins/`, start Jira
   (on a cluster, use the shared home).
   Each user then picks *Profile → Preferences → Language → Persian (Iran)*.
-- **Build:** `bash tools/collect-jira-api.sh` then `bash tools/build.sh <version>` (JDK 17+).
+- **Build:** `bash tools/collect-jira-api.sh` then `bash tools/build.sh <version>` (JDK 21+).
 - Jira and Atlassian are trademarks of Atlassian. This project is not affiliated with Atlassian.
+
+This branch targets Jira 11 (Jakarta EE). For Jira 10, use release 1.2.0.

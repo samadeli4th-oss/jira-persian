@@ -17,6 +17,8 @@
         editorRtl: true,       /* rich-text editors start right-to-left for Persian users */
         jalali: true,          /* show dates in the Jalali calendar */
         jalaliPicker: true,    /* Jalali date picker */
+        jalaliEveryone: false,       /* Jalali dates also for users whose language is not Persian */
+        jalaliPickerEveryone: false, /* Jalali date picker also for users whose language is not Persian */
         dateDigits: 'fa',      /* 'fa' | 'latin' digits in dates */
         theme: 'arass'         /* 'arass' (Arass Light) | 'jira' (Jira's own look) */
     };
@@ -428,6 +430,9 @@
         if (isFa) { patchAui(); }
         root.classList.toggle('atp-font', S.font !== 'system' && (isFa || S.fontEveryone));
         root.classList.toggle('atp-bidi', !!S.smartBidi || isFa);
+        /* the date layer (atp-dates.js) reads these two: Persian users, or everyone when the admin says so */
+        root.classList.toggle('atp-jdate', !!S.jalali && (isFa || !!S.jalaliEveryone));
+        root.classList.toggle('atp-jpick', !!S.jalaliPicker && (isFa || !!S.jalaliPickerEveryone));
         var rtl = isFa && (isPortal ? S.rtlPortal : S.rtlAgent);
         if (rtl) {
             root.classList.add('atp-rtl');

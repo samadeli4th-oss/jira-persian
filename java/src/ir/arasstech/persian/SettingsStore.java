@@ -52,6 +52,8 @@ public class SettingsStore {
         d.put("editorRtl", Boolean.TRUE);
         d.put("jalali", Boolean.TRUE);
         d.put("jalaliPicker", Boolean.TRUE);
+        d.put("jalaliEveryone", Boolean.FALSE);
+        d.put("jalaliPickerEveryone", Boolean.FALSE);
         d.put("dateDigits", "fa");
         d.put("theme", "arass");
         DEFAULTS = Collections.unmodifiableMap(d);

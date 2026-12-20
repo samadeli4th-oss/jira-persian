@@ -37,7 +37,7 @@ html.atp-font body *:not(pre):not(code):not(kbd):not(samp):not(tt):not([class*="
     unicode-range: U+0030-0039;
 }
 html.atp-fa.atp-font body,
-html.atp-fa.atp-font body *:not(pre):not(code):not(kbd):not(samp):not(tt):not([class*="icon"]):not(.ghx-key):not(.ghx-key-link):not(.issue-link):not(.issue-link-key):not(#key-val):not(.issuekey) {
+html.atp-fa.atp-font body *:not(pre):not(code):not(kbd):not(samp):not(tt):not([class*="icon"]):not(.ghx-key):not(.ghx-key-link):not(.issue-link):not(.issue-link-key):not(#key-val):not(.issuekey):not(.atp-latin) {
     font-family: "ATP Digits", "ATP Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
                  "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif !important;
 }

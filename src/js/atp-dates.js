@@ -166,6 +166,13 @@
     }
 
     function isFa() { return d.documentElement.classList.contains('atp-fa'); }
+    /* set by atp-boot.js from the settings: Persian users, or every user when "for all users" is on */
+    function dateOn() { return d.documentElement.classList.contains('atp-jdate'); }
+    function pickOn() { return d.documentElement.classList.contains('atp-jpick'); }
+    /* On a left-to-right page (English users, or Persian users with RTL layout off) a Persian date must be isolated,
+       or the browser reorders its pieces: "۲۹ آذر ۱۴۰۵" would show as "آذر ۱۴۰۵ ۲۹". RLI … PDI marks do that inside text. */
+    function ltrPage() { return !d.documentElement.classList.contains('atp-rtl'); }
+    function iso(t) { return ltrPage() ? '\u2067' + t + '\u2069' : t; }
 
     /* ================= Jalali picker ================= */
     var setups = {};          /* input id -> { ifFormat, showsTime } captured from Jira's Calendar.setup */
@@ -175,25 +182,41 @@
         if (d.getElementById('atp-jdp-css')) { return; }
         var s = d.createElement('style');
         s.id = 'atp-jdp-css';
+        /* Jira 11's own calendar, mirrored for right-to-left. Every rule starts with "html " so it outweighs the
+           RTL layer's copies of Jira's resets (e.g. "html.atp-rtl div{padding:0}"). The font is inherited, so the
+           picker follows the plugin's font setting like the rest of the page. */
+        var B = 'var(--ds-border,#ebecf0)';
         s.textContent =
-            '.atp-jdp{position:absolute;z-index:10000;direction:rtl;width:268px;padding:12px;background:var(--ds-surface-overlay,#fff);' +
-            'border-radius:8px;box-shadow:0 8px 24px rgba(9,30,66,.25),0 0 1px rgba(9,30,66,.31);font:14px/1.4 "ATP Vazirmatn",-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ds-text,#172b4d);user-select:none}' +
-            '.atp-jdp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}' +
-            '.atp-jdp-title{font-weight:600;font-size:15px}' +
-            '.atp-jdp-nav{width:30px;height:30px;border:0;border-radius:6px;background:transparent;cursor:pointer;font-size:18px;color:inherit}' +
-            '.atp-jdp-nav:hover,.atp-jdp-day:hover{background:var(--ds-background-neutral-hovered,#ebecf0)}' +
-            '.atp-jdp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}' +
-            '.atp-jdp-wd{font-size:12px;color:var(--ds-text-subtlest,#6b778c);padding:4px 0}' +
-            '.atp-jdp-day{height:32px;border:0;border-radius:6px;background:transparent;cursor:pointer;font:inherit;color:inherit}' +
-            '.atp-jdp-day.is-other{visibility:hidden}' +
-            '.atp-jdp-day.is-fri{color:#de350b}' +
-            '.atp-jdp-day.is-today{box-shadow:inset 0 0 0 1px var(--ds-border-selected,#0c66e4)}' +
-            '.atp-jdp-day.is-sel{background:var(--ds-background-selected-bold,#0c66e4);color:#fff}' +
-            '.atp-jdp-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--ds-border,#ebecf0)}' +
-            '.atp-jdp-btn{border:0;border-radius:4px;padding:5px 10px;cursor:pointer;font:inherit;background:var(--ds-background-neutral,#f4f5f7);color:inherit}' +
-            '.atp-jdp-btn.is-primary{background:var(--ds-background-brand-bold,#0c66e4);color:#fff}' +
-            '.atp-jdp-time{direction:ltr;width:72px;padding:4px;border:1px solid var(--ds-border-input,#dfe1e6);border-radius:4px;font:inherit;text-align:center}' +
-            '.atp-jdp-hint{display:block;margin-top:2px;font-size:12px;color:var(--ds-text-subtlest,#6b778c)}' +
+            'html .atp-jdp{position:absolute;z-index:10000;direction:rtl;width:240px;padding:0;margin:0;box-sizing:border-box;' +
+            'background:var(--ds-surface-overlay,#fff);border:.8px solid var(--ds-border,rgba(11,18,14,.14));border-radius:3px;' +
+            'box-shadow:0 8px 12px rgba(30,31,33,.15),0 0 1px rgba(30,31,33,.31);font-family:inherit;font-size:12px;line-height:1.5;' +
+            'color:var(--ds-text,#292a2e);user-select:none;-webkit-user-select:none;text-align:right}' +
+            'html .atp-jdp button{font:inherit;color:inherit;border:0;background:transparent;cursor:pointer;margin:0;border-radius:3px;box-shadow:none}' +
+            'html .atp-jdp button:hover{background:var(--ds-background-neutral-subtle-hovered,#e9eaee)}' +
+            'html .atp-jdp button:focus-visible{outline:2px solid var(--ds-border-focused,#1868db);outline-offset:-2px}' +
+            'html .atp-jdp .atp-jdp-title{font-size:14px;font-weight:700;color:var(--ds-text,#172b4d);text-align:center;padding:4px 0;margin:0}' +
+            'html .atp-jdp .atp-jdp-navrow{display:flex;align-items:center;justify-content:space-between;background:var(--ds-surface-sunken,#f8f8f8);padding:2px 6px}' +
+            'html .atp-jdp .atp-jdp-grp{display:flex;gap:2px}' +
+            'html .atp-jdp .atp-jdp-navrow button{height:22px;min-width:22px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center}' +
+            'html .atp-jdp .atp-jdp-navrow svg{width:14px;height:14px;display:block}' +
+            'html .atp-jdp .atp-jdp-navrow .atp-jdp-today{font-size:13px;padding:0 10px}' +
+            'html .atp-jdp table.atp-jdp-grid{width:100%;border-collapse:collapse;border-spacing:0;table-layout:fixed;margin:0;border:0}' +
+            'html .atp-jdp .atp-jdp-grid th{background:var(--ds-surface-sunken,#f8f8f8);font-weight:400;height:21px;padding:2px;text-align:center;border:0;color:inherit}' +
+            'html .atp-jdp .atp-jdp-grid td{height:21px;padding:2px;text-align:center;border:0}' +
+            'html .atp-jdp .atp-jdp-day{min-width:24px;height:19px;line-height:19px;padding:0 2px}' +
+            'html .atp-jdp .is-fri{color:var(--ds-text-danger,#c9372c)}' +
+            'html .atp-jdp .atp-jdp-day.is-today{color:var(--ds-text-danger,#c9372c);font-weight:700}' +
+            'html .atp-jdp .atp-jdp-day.is-sel,html .atp-jdp .atp-jdp-day.is-sel:hover{background:var(--ds-background-selected-bold,#1868db);color:#fff;font-weight:700}' +
+            'html .atp-jdp .atp-jdp-timerow{display:flex;align-items:center;gap:6px;border-top:1px solid ' + B + ';padding:4px 8px}' +
+            'html .atp-jdp .atp-jdp-hm{display:inline-flex;align-items:center;gap:2px;margin:0 auto}' +
+            'html .atp-jdp .atp-jdp-seg{font-weight:700;font-size:13px;padding:0 4px;min-width:24px}' +
+            'html .atp-jdp .atp-jdp-guide{border-top:1px solid ' + B + ';text-align:center;padding:4px 6px}' +
+            'html .atp-jdp .atp-jdp-guide .atp-latin{direction:ltr;unicode-bidi:isolate}' +
+            'html .atp-jdp .atp-jdp-foot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid ' + B + ';padding:2px 4px}' +
+            'html .atp-jdp .atp-jdp-foot button{font-size:13px;padding:6px 12px}' +
+            'html .atp-jdp .atp-jdp-foot .atp-jdp-ok{color:var(--ds-link,#1868db);font-weight:700}' +
+            'html .atp-jdp .atp-jdp-foot button:disabled{opacity:.45;cursor:default;background:transparent}' +
+            'html .atp-jdp-hint{display:block;margin-top:2px;font-size:12px;color:var(--ds-text-subtlest,#6b778c)}' +
             'html.atp-jdp-on div.calendar{display:none!important}' +
             'input.atp-jdp-real{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-width:0!important;padding:0!important;border:0!important;margin:0!important;overflow:hidden!important}' +
             'input.atp-jdp-disp{direction:rtl;text-align:right}';
@@ -221,37 +244,102 @@
         if (state && (e.target === state.input || e.target === state.input.__atpDisp || (state.anchor && state.anchor.contains && state.anchor.contains(e.target)))) { return; }
         close();
     }
-    function onKey(e) { if (e.key === 'Escape') { close(); } }
+    function onKey(e) {
+        if (e.key === 'Escape') { close(); return; }
+        if (!pop || !state || !pop.contains(e.target)) { return; }
+        if (e.key === 'Enter' && state.sel) { e.preventDefault(); confirmSel(); return; }
+        var seg = e.target.getAttribute && e.target.getAttribute('data-t');      /* hour / minute / AM-PM buttons */
+        if (seg && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); stepTime(seg, e.key === 'ArrowUp' ? 1 : -1); }
+    }
+
+    /* Navigation arrows as icons: text arrows (‹ ›) are mirrored glyphs and turn around in right-to-left text.
+       Right-to-left: earlier months sit on the right and point right, later months on the left and point left. */
+    var ICON = {
+        prevYear: 'M3 3l5 5-5 5M8 3l5 5-5 5', prevMonth: 'M6 3l5 5-5 5',
+        nextMonth: 'M10 3L5 8l5 5', nextYear: 'M13 3L8 8l5 5M8 3L3 8l5 5'
+    };
+    function navBtn(step, icon, label) {
+        return '<button type="button" data-nav="' + step + '" aria-label="' + label + '" title="' + label + '">' +
+            '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="' + ICON[icon] + '" fill="none" stroke="currentColor" ' +
+            'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+    }
+
+    /* 24-hour fields (%H / %k in Jira's format) show no AM/PM switch */
+    function is24(fmt) { return /%[Hk]/.test(fmt); }
+
+    /* The guide line: the selection as Jira stores it, in English (Gregorian), e.g. "Thu, 31 Dec 2026, 9:00 AM" */
+    function guideText(s) {
+        if (!s.sel) { return null; }
+        var g = toGregorian(s.sel.jy, s.sel.jm, s.sel.jd), dt = new Date(g.gy, g.gm - 1, g.gd, s.hh, s.mi);
+        var txt = EN_DAYS[dt.getDay()].slice(0, 3) + ', ' + dt.getDate() + ' ' + EN_SHORT[dt.getMonth()] + ' ' + dt.getFullYear();
+        if (s.time) {
+            txt += ', ' + (is24(s.fmt) ? pad(s.hh) + ':' + pad(s.mi) : ((s.hh % 12) || 12) + ':' + pad(s.mi) + (s.hh < 12 ? ' AM' : ' PM'));
+        }
+        return txt;
+    }
 
     function render() {
         var s = state, today = new Date(), tj = toJalali(today.getFullYear(), today.getMonth() + 1, today.getDate());
         var first = toGregorian(s.jy, s.jm, 1), firstDow = new Date(first.gy, first.gm - 1, first.gd).getDay();
-        var lead = (firstDow + 1) % 7, len = jMonthLength(s.jy, s.jm), html = [];
-        html.push('<div class="atp-jdp-head"><button type="button" class="atp-jdp-nav" data-nav="-1" aria-label="ماه قبل">›</button>' +
-            '<div class="atp-jdp-title">' + J_MONTHS[s.jm - 1] + ' ' + faNum(s.jy) + '</div>' +
-            '<button type="button" class="atp-jdp-nav" data-nav="1" aria-label="ماه بعد">‹</button></div><div class="atp-jdp-grid">');
-        for (var i = 0; i < 7; i++) { html.push('<div class="atp-jdp-wd">' + WEEK_HEAD[i] + '</div>'); }
-        for (i = 0; i < lead; i++) { html.push('<button type="button" class="atp-jdp-day is-other" tabindex="-1"></button>'); }
-        for (var day = 1; day <= len; day++) {
+        var lead = (firstDow + 1) % 7, len = jMonthLength(s.jy, s.jm), html = [], i, cell;
+        html.push('<div class="atp-jdp-title" aria-live="polite">' + J_MONTHS[s.jm - 1] + ' ' + faNum(s.jy) + '</div>');
+        html.push('<div class="atp-jdp-navrow">' +
+            '<span class="atp-jdp-grp">' + navBtn(-12, 'prevYear', 'سال قبل') + navBtn(-1, 'prevMonth', 'ماه قبل') + '</span>' +
+            '<button type="button" class="atp-jdp-today" data-act="today">امروز</button>' +
+            '<span class="atp-jdp-grp">' + navBtn(1, 'nextMonth', 'ماه بعد') + navBtn(12, 'nextYear', 'سال بعد') + '</span></div>');
+        /* no week-number column: Saturday … Friday, Friday is the rest day */
+        html.push('<table class="atp-jdp-grid" role="grid"><thead><tr>');
+        for (i = 0; i < 7; i++) { html.push('<th scope="col"' + (i === 6 ? ' class="is-fri"' : '') + '>' + WEEK_HEAD[i] + '</th>'); }
+        html.push('</tr></thead><tbody><tr>');
+        for (cell = 0; cell < lead; cell++) { html.push('<td></td>'); }
+        for (var day = 1; day <= len; day++, cell++) {
+            if (cell > 0 && cell % 7 === 0) { html.push('</tr><tr>'); }
             var cls = 'atp-jdp-day';
-            if ((lead + day - 1) % 7 === 6) { cls += ' is-fri'; }
+            if (cell % 7 === 6) { cls += ' is-fri'; }
             if (s.jy === tj.jy && s.jm === tj.jm && day === tj.jd) { cls += ' is-today'; }
-            if (s.sel && s.sel.jy === s.jy && s.sel.jm === s.jm && s.sel.jd === day) { cls += ' is-sel'; }
-            html.push('<button type="button" class="' + cls + '" data-day="' + day + '">' + faNum(day) + '</button>');
+            var sel = s.sel && s.sel.jy === s.jy && s.sel.jm === s.jm && s.sel.jd === day;
+            if (sel) { cls += ' is-sel'; }
+            html.push('<td><button type="button" class="' + cls + '" data-day="' + day + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' + faNum(day) + '</button></td>');
         }
-        html.push('</div><div class="atp-jdp-foot"><button type="button" class="atp-jdp-btn" data-act="today">امروز</button>');
-        if (s.time) { html.push('<input class="atp-jdp-time" type="time" value="' + pad(s.hh) + ':' + pad(s.mi) + '">'); }
-        html.push('<button type="button" class="atp-jdp-btn" data-act="clear">پاک کردن</button></div>');
+        for (; cell % 7 !== 0; cell++) { html.push('<td></td>'); }
+        html.push('</tr></tbody></table>');
+        if (s.time) {
+            var h = is24(s.fmt) ? s.hh : ((s.hh % 12) || 12);
+            html.push('<div class="atp-jdp-timerow"><span>ساعت:</span>' +
+                '<span class="atp-jdp-hm" dir="ltr">' +
+                '<button type="button" class="atp-jdp-seg" data-t="h" title="کلیک: یکی بیشتر · Shift+کلیک: یکی کمتر">' + faNum(pad(h)) + '</button>:' +
+                '<button type="button" class="atp-jdp-seg" data-t="m" title="کلیک: ۵ دقیقه بیشتر · Shift+کلیک: ۵ دقیقه کمتر">' + faNum(pad(s.mi)) + '</button></span>' +
+                (is24(s.fmt) ? '' : '<button type="button" class="atp-jdp-seg" data-t="ap" title="تغییر قبل/بعد از ظهر">' + (s.hh < 12 ? 'ق.ظ' : 'ب.ظ') + '</button>') +
+                '</div>');
+        }
+        var g = guideText(s);
+        html.push('<div class="atp-jdp-guide">' + (g ? '<span class="atp-latin" dir="ltr">' + g + '</span>'
+            : (s.time ? 'یک تاریخ و ساعت انتخاب کنید' : 'یک تاریخ انتخاب کنید')) + '</div>');
+        html.push('<div class="atp-jdp-foot">' +
+            '<button type="button" class="atp-jdp-ok" data-act="ok"' + (s.sel ? '' : ' disabled') + '>تأیید</button>' +
+            '<button type="button" data-act="clear">پاک کردن</button>' +
+            '<button type="button" data-act="cancel">لغو</button></div>');
         pop.innerHTML = html.join('');
     }
 
+    /* hour: ±1, minute: ±5 (snapped to 5), AM/PM: switch — like Jira's time row, which steps on click */
+    function stepTime(seg, dir) {
+        var s = state;
+        if (seg === 'h') { s.hh = (s.hh + dir + 24) % 24; }
+        else if (seg === 'm') { s.mi = dir > 0 ? (Math.floor(s.mi / 5) * 5 + 5) % 60 : (Math.ceil(s.mi / 5) * 5 - 5 + 60) % 60; }
+        else if (seg === 'ap') { s.hh = (s.hh + 12) % 24; }
+        render();
+        var again = pop && pop.querySelector('[data-t="' + seg + '"]');
+        if (again) { again.focus(); }
+    }
+
     function commit(jy, jm, jd) {
-        var s = state, g = toGregorian(jy, jm, jd), t = pop.querySelector('.atp-jdp-time');
-        if (t && /^\d{1,2}:\d{2}$/.test(t.value)) { s.hh = +t.value.split(':')[0]; s.mi = +t.value.split(':')[1]; }
+        var s = state, g = toGregorian(jy, jm, jd);
         var dt = new Date(g.gy, g.gm - 1, g.gd, s.time ? s.hh : 0, s.time ? s.mi : 0);
         setValue(s.input, strftime(s.fmt, dt));
         close();
     }
+    function confirmSel() { if (state && state.sel) { commit(state.sel.jy, state.sel.jm, state.sel.jd); } }
 
     function setValue(input, v) {
         input.value = v;
@@ -261,7 +349,7 @@
     }
 
     function open(input, anchor) {
-        css(); close(); patchCalendarLanguage(); hideJiraCalendar();
+        css(); close(); if (isFa()) { patchCalendarLanguage(); } hideJiraCalendar();
         d.documentElement.classList.add('atp-jdp-on');
         var f = fieldFormat(input), cur = strptime(f.fmt, input.value) || strptime('%e/%b/%y', input.value), base = cur || new Date();
         var bj = toJalali(base.getFullYear(), base.getMonth() + 1, base.getDate());
@@ -270,24 +358,39 @@
         pop = d.createElement('div');
         pop.className = 'atp-jdp';
         pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-label', f.time ? 'انتخاب تاریخ و ساعت' : 'انتخاب تاریخ');
+        pop.addEventListener('mousedown', function (e) { if (e.target.closest('button')) { e.preventDefault(); } });   /* keep focus, no text selection */
         pop.addEventListener('click', function (e) {
             var b = e.target.closest('button');
-            if (!b) { return; }
+            if (!b || b.disabled) { return; }
             e.preventDefault();
+            var act = b.getAttribute('data-act'), seg = b.getAttribute('data-t');
             if (b.hasAttribute('data-nav')) {
                 var m = state.jm + (+b.getAttribute('data-nav'));
-                if (m < 1) { m = 12; state.jy--; } else if (m > 12) { m = 1; state.jy++; }
+                while (m < 1) { m += 12; state.jy--; }
+                while (m > 12) { m -= 12; state.jy++; }
                 state.jm = m; render();
             } else if (b.hasAttribute('data-day')) {
-                commit(state.jy, state.jm, +b.getAttribute('data-day'));
-            } else if (b.getAttribute('data-act') === 'today') {
+                state.sel = { jy: state.jy, jm: state.jm, jd: +b.getAttribute('data-day') };
+                render();
+            } else if (seg) {
+                stepTime(seg, e.shiftKey ? -1 : 1);
+            } else if (act === 'today') {
                 var t = new Date(), tj = toJalali(t.getFullYear(), t.getMonth() + 1, t.getDate());
-                if (state.time) { state.hh = t.getHours(); state.mi = t.getMinutes(); }
-                commit(tj.jy, tj.jm, tj.jd);
-            } else if (b.getAttribute('data-act') === 'clear') {
+                state.sel = tj; state.jy = tj.jy; state.jm = tj.jm;
+                render();
+            } else if (act === 'ok') {
+                confirmSel();
+            } else if (act === 'cancel') {
+                close();
+            } else if (act === 'clear') {
                 setValue(state.input, ''); close();
             }
         });
+        pop.addEventListener('wheel', function (e) {                     /* mouse wheel on hour / minute */
+            var b = e.target.closest('[data-t]');
+            if (b && b.getAttribute('data-t') !== 'ap') { e.preventDefault(); stepTime(b.getAttribute('data-t'), e.deltaY < 0 ? 1 : -1); }
+        }, { passive: false });
         render();
         d.body.appendChild(pop);
         var vis = input.__atpDisp || input;
@@ -318,8 +421,8 @@
             input.parentNode.appendChild(h);
         }
         var j = toJalali(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
-        h.textContent = faNum(j.jd) + ' ' + J_MONTHS[j.jm - 1] + ' ' + faNum(j.jy) +
-            (f.time ? '، ساعت ' + faNum(pad(dt.getHours()) + ':' + pad(dt.getMinutes())) : '');
+        h.textContent = iso(faNum(j.jd) + ' ' + J_MONTHS[j.jm - 1] + ' ' + faNum(j.jy) +
+            (f.time ? '، ساعت ' + faNum(pad(dt.getHours()) + ':' + pad(dt.getMinutes())) : ''));
     }
 
     /* ===== Jalali text inside the field: Jira keeps its Gregorian value in the (hidden) real input,
@@ -381,8 +484,14 @@
             input.__atpLast = input.value;
         }
     }
+    /* Jira 11 puts a hidden companion <input hidden id="customfield_N:offset"> (the user's time zone) next to each
+       date field, inside the same .aui-field-datepicker group. It is not a date and must never get a Jalali twin. */
+    function isCompanion(el) {
+        return !!el && (el.type === 'hidden' || el.hidden || el.hasAttribute('hidden') || /:offset$/.test(el.id || el.name || ''));
+    }
+
     function mirror(input) {
-        if (input.__atpDisp || !input.parentNode || input.type === 'hidden' || !opt('jalaliPicker', true)) { return; }
+        if (input.__atpDisp || !input.parentNode || isCompanion(input) || !pickOn()) { return; }
         var disp = d.createElement('input');
         disp.type = 'text';
         disp.className = input.className.split(/\s+/).filter(function (c) {
@@ -444,7 +553,9 @@
             if (setups.hasOwnProperty(k) && setups[k].button === id) { return d.getElementById(k); }
         }
         var wrap = t.closest('.field-group, .aui-field-datepicker, td, div');
-        var found = wrap ? wrap.querySelector('input.datepicker-input, input.date-picker, input.text, input[type="text"]') : null;
+        var cands = wrap ? wrap.querySelectorAll('input.datepicker-input, input.date-picker, input.text, input[type="text"]') : [];
+        var found = null;
+        for (var c = 0; c < cands.length; c++) { if (!isCompanion(cands[c])) { found = cands[c]; break; } }
         return found && found.__atpReal ? found.__atpReal : found;
     }
 
@@ -496,7 +607,7 @@
                         button: typeof params.button === 'string' ? params.button : params.button && params.button.id
                     };
                     var el = d.getElementById(id);
-                    if (el && isFa()) { setTimeout(function () { hint(el); }, 0); }
+                    if (el && (dateOn() || pickOn())) { setTimeout(function () { hint(el); }, 0); }
                 }
             } catch (e) { /* never break Jira */ }
             if (isFa()) { patchCalendarLanguage(); }        /* English users keep Jira's own picker untouched */
@@ -547,6 +658,7 @@
             if (!el.hasAttribute('data-atp-greg')) { el.setAttribute('data-atp-greg', txt); }
             if (isAbsolute(txt)) {
                 el.textContent = jal;
+                if (ltrPage()) { el.setAttribute('dir', 'rtl'); }        /* isolated inside a left-to-right page */
                 if (!el.title || isAbsolute(el.title)) { el.title = el.getAttribute('data-atp-greg'); }
             } else {
                 el.title = jalaliText(p.date, !p.dateOnly);
@@ -600,22 +712,24 @@
                              : J_MONTHS[a.jm - 1] + ' ' + faNum(a.jy) + sep + J_MONTHS[b.jm - 1] + ' ' + faNum(b.jy);
     }
     function withTime(txt, h, mi, ap) { return h ? txt + '، ' + hhmm(h, mi, ap) : txt; }
-    function persianDates(s) {
+    function persianDates(s, onlyDates) {
         if (!s || !QUICK.test(s)) { return s; }
         var out = s.replace(RX_DMY, function (m, dd, mon, yy, h, mi, ap) {
             var y = yy.length === 2 ? 2000 + (+yy) : +yy, r = jDate(y, monNum(mon), +dd, true);
-            return r ? withTime(r, h, mi, ap) : m;
+            return r ? iso(withTime(r, h, mi, ap)) : m;
         });
         out = out.replace(RX_MDY, function (m, mon, dd, yy, h, mi, ap) {
             var gm = monNum(mon), r = jDate(yy ? +yy : guessYear(gm, +dd), gm, +dd, !!yy);
-            return r ? withTime(r, h, mi, ap) : m;
+            return r ? iso(withTime(r, h, mi, ap)) : m;
         });
         out = out.replace(RX_DM, function (m, dd, mon) {
             var gm = monNum(mon);
-            return jDate(guessYear(gm, +dd), gm, +dd, false) || m;
+            var r = jDate(guessYear(gm, +dd), gm, +dd, false);
+            return r ? iso(r) : m;
         });
-        out = out.replace(RX_MY, function (m, mon, yy) { return monthSpan(+yy, monNum(mon), '–'); });
-        out = out.replace(RX_ISO, function (m, y, mo, dd) { return jDate(+y, +mo, +dd, true) || m; });
+        out = out.replace(RX_MY, function (m, mon, yy) { return iso(monthSpan(+yy, monNum(mon), '–')); });
+        out = out.replace(RX_ISO, function (m, y, mo, dd) { var r = jDate(+y, +mo, +dd, true); return r ? iso(r) : m; });
+        if (onlyDates) { return out; }
         out = out.replace(RX_WDAY, function (m, wd) {
             for (var i = 0; i < 7; i++) { if (EN_DAYS[i].slice(0, 3).toLowerCase() === wd.slice(0, 3).toLowerCase()) { return FA_WEEKDAYS[i]; } }
             return m;
@@ -682,17 +796,34 @@
     }
     /* JQL shown as text (quick filters, filters) is code: never touch it */
     var RX_JQL = /\b(AND|OR|ORDER BY|is (?:not )?EMPTY|in \(|not in|currentUser\(\)|openSprints\(\)|now\(\))|\s(?:=|!=|~|>=|<=|<|>)\s/;
+    /* the example in date hints, written the way the Jalali box shows a date (and time) */
+    function hintExample(withTime) {
+        return faNum(25) + ' مهر ' + faNum(1405) + (withTime ? '، ساعت ' + faNum('09:30') : '');
+    }
     function convText(node) {
         var v = node.nodeValue;
         if (!v || v.length > 400 || !/[A-Za-z0-9]/.test(v)) { return; }
         if (RX_JQL.test(v)) { return; }
         var p = node.parentNode;
         if (!p || skipEl(p)) { return; }
+        if (!isFa()) {                                                   /* "Jalali dates for all users": dates only */
+            var rd = persianDates(v, true);
+            if (rd !== v) { node.nodeValue = rd; }
+            return;
+        }
         var r = persianDuration(v);
         if (r === v) { r = persianDates(v); }
         if (/[dMy]{1,4}\/[dMy]{1,4}\/[dMy]{1,4}/.test(r)) {                 /* "(d/MMM/yy)" hints beside date fields */
-            r = r.replace(/\(?\s*d{1,2}\/M{1,4}\/y{2,4}(?:\s+h{1,2}:mm\s*a)?\s*\)?/g, function (m) { return '(مثلاً ' + faNum(25) + ' مهر ' + faNum(1405) + ')'; });
+            /* the customer portal's hint has no Persian translation: "Enter the date (and time) in the following format: dd/MMM/yyyy h:mm a." */
+            r = r.replace(/Enter the date( and time)? in the following format:\s*[^.]*\./g, function (m, t) {
+                return (t ? 'تاریخ و ساعت' : 'تاریخ') + ' را به این شکل وارد کنید: ' + hintExample(!!t) + '.';
+            });
+            /* "(d/MMM/yy)" or a bare "d/MMM/yyyy": only spaces inside brackets are taken, so the words around keep theirs */
+            r = r.replace(/\(\s*d{1,2}\/M{1,4}\/y{2,4}(\s+[hHk]{1,2}:mm(?:\s*a)?)?\s*\)|d{1,2}\/M{1,4}\/y{2,4}(\s+[hHk]{1,2}:mm(?:\s*a)?)?/g, function (m, t1, t2) {
+                return '(مثلاً ' + hintExample(!!(t1 || t2)) + ')';
+            });
         }
+        r = r.replace(/^Explore date( and time)? formats in Jira$/, function (m, t) { return 'قالب‌های تاریخ' + (t ? ' و ساعت' : '') + ' در Jira'; });   /* the portal hint's link */
         if (RX_EN_DUR.test(r)) {                                          /* "1 day, 2 hours" */
             RX_EN_DUR.lastIndex = 0;
             r = r.replace(RX_EN_DUR, function (m, n, unit, comma) { return n + ' ' + EN_DUR_FA[unit.toLowerCase()] + (comma ? ', ' : ''); });
@@ -714,7 +845,7 @@
         if (el.nodeType !== 1 || TX_SKIP[el.nodeName]) { return; }
         for (var i = 0; i < TX_ATTRS.length; i++) {
             var a = el.getAttribute(TX_ATTRS[i]);
-            if (a && QUICK.test(a)) { var r = persianDates(a); if (r !== a) { el.setAttribute(TX_ATTRS[i], r); } }
+            if (a && QUICK.test(a)) { var r = persianDates(a, !isFa()); if (r !== a) { el.setAttribute(TX_ATTRS[i], r); } }
             else if (a && RX_COLOR.test(a)) { el.setAttribute(TX_ATTRS[i], a.replace(RX_COLOR, 'رنگ $1')); }
             else if (a && !RX_JQL.test(a)) { var ph = phrases(a); if (TX_ATTRS[i] === 'title') { ph = helpTitle(el, ph); } if (ph !== a) { el.setAttribute(TX_ATTRS[i], ph); } }
         }
@@ -852,17 +983,17 @@
     function sweep() {
         queued = false;
         wrapCalendarSetup();
-        if (opt('jalali', true)) {
+        if (dateOn()) {
             if (!d.__atpGadget) {                                       /* this page is itself a dashboard gadget */
                 try { var fe = w.frameElement; if (fe && (/gadget/i.test((fe.className || '') + ' ' + (fe.id || '') + ' ' + (fe.name || '')) || (fe.closest && fe.closest('.dashboard-item-frame, .gadget, .dashboard-item-content')))) { d.__atpGadget = true; } } catch (e) { /* cross-origin parent */ }
             }
             convertTimes(); watchTextIn(d); watchFrameTexts();
         }
-        if (!opt('jalaliPicker', true) && !opt('jalali', true)) { return; }
+        if (!pickOn() && !dateOn()) { return; }
         var inputs = d.querySelectorAll('input.datepicker-input, input[id="duedate"], .aui-field-datepicker input, input.trigger-date-picker, input.date-picker[data-ifformat]');
         for (var i = 0; i < inputs.length; i++) {
-            if (inputs[i].classList.contains('atp-jdp-disp')) { continue; }
-            if (opt('jalaliPicker', true)) { css(); mirror(inputs[i]); }
+            if (inputs[i].classList.contains('atp-jdp-disp') || isCompanion(inputs[i])) { continue; }
+            if (pickOn()) { css(); mirror(inputs[i]); }
             if (!inputs[i].getAttribute('data-atp-h')) {
                 inputs[i].setAttribute('data-atp-h', '1');
                 inputs[i].addEventListener('change', function () { hint(this); });
@@ -877,9 +1008,9 @@
     }
 
     function start() {
-        if (!isFa()) { return; }
-        patchCalendarLanguage();                     /* always: the server parses Persian month names for Persian users */
-        if (opt('jalaliPicker', true)) {
+        if (!dateOn() && !pickOn()) { return; }
+        if (isFa()) { patchCalendarLanguage(); }     /* the server parses Persian month names for Persian users */
+        if (pickOn()) {
             d.addEventListener('click', onTrigger, true);
             d.addEventListener('mousedown', onTrigger, true);            /* before the portal's own mousedown handlers */
             d.addEventListener('focusin', onFocusIn, true);

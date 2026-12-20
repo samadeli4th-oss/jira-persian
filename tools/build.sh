@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 # Builds the installable jar:  tools/build.sh 1.2.0
-# Needs: JDK 17+ (javac, jar, jdeps), python3, and Jira's API jars in ./lib (see tools/collect-jira-api.sh).
+# Needs: JDK 21+ (javac, jar, jdeps), python3 (or python), and Jira's API jars in ./lib (see tools/collect-jira-api.sh).
 set -euo pipefail
+JAVA_RELEASE="${JAVA_RELEASE:-21}"
+PY=""
+for c in python3 python; do
+  if "$c" -c 'import sys' >/dev/null 2>&1; then PY="$c"; break; fi
+done
+[ -n "$PY" ] || { echo "no working python3/python found in PATH" >&2; exit 1; }
 VERSION="${1:?usage: tools/build.sh <version>}"
+# OSGi Bundle-Version: major.minor.micro[.qualifier] — e.g. 2.0.0 or 2.0.0.dev, never 2.0.0-dev (Jira refuses to install it)
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[A-Za-z0-9_-]+)?$ ]] \
+  || { echo "invalid version '$VERSION': use major.minor.micro[.qualifier], e.g. 2.0.0 or 2.0.0.dev" >&2; exit 1; }
 B="$(cd "$(dirname "$0")/.." && pwd)"
 API="${JIRA_API_DIR:-$B/lib}"
 ls "$API"/jira-api-*.jar >/dev/null 2>&1 || { echo "Jira API jars not found in $API — run tools/collect-jira-api.sh first" >&2; exit 1; }
@@ -20,31 +29,31 @@ final class Version {
     private Version() { }
 }
 EOF
-python3 - "$VERSION" "$B" <<'PY'
+"$PY" - "$VERSION" "$B" <<'PY'
 import sys, json, re
 v = sys.argv[1]
 B = sys.argv[2]
-d = open(B + '/i18n/dict.min.json', encoding='utf-8').read().strip()
-t = open(B + '/atp-admin.js.tpl', encoding='utf-8').read()
+d = open(B + '/i18n/dict.min.json', encoding='utf-8', newline='').read().strip()
+t = open(B + '/atp-admin.js.tpl', encoding='utf-8', newline='').read()
 assert '__DICT__' in t
 t = t.replace('__DICT__', d)
 t = re.sub(r'settings page v[0-9.]+', 'settings page v' + v, t)
-open(B + '/src/admin/atp-admin.js', 'w', encoding='utf-8').write(t)
+open(B + '/src/admin/atp-admin.js', 'w', encoding='utf-8', newline='').write(t)
 for f in ['src/js/atp-boot.js', 'src/js/atp-dates.js', 'src/js/atp-mirror.js', 'src/css/atp-rtl.css']:
     p = B + '/' + f
-    s = open(p, encoding='utf-8').read()
+    s = open(p, encoding='utf-8', newline='').read()
     s2 = re.sub(r'(\*! Arass Tech Persian[^*]*?· )v[0-9.]+', r'\g<1>v' + v, s, count=1)
     s2 = re.sub(r"(setAttribute\('data-atp', ')[0-9.]+('\))", r'\g<1>' + v + r'\g<2>', s2)
     s2 = re.sub(r"(ATP\.version = ')[0-9.]+(')", r'\g<1>' + v + r'\g<2>', s2)
-    open(p, 'w', encoding='utf-8').write(s2)
-x = open(B + '/src/atlassian-plugin.xml', encoding='utf-8').read()
+    open(p, 'w', encoding='utf-8', newline='').write(s2)
+x = open(B + '/src/atlassian-plugin.xml', encoding='utf-8', newline='').read()
 x = re.sub(r'<version>[^<]+</version>', '<version>' + v + '</version>', x, count=1)
-open(B + '/src/atlassian-plugin.xml', 'w', encoding='utf-8').write(x)
+open(B + '/src/atlassian-plugin.xml', 'w', encoding='utf-8', newline='').write(x)
 PY
 
-# 2. compile against the exact API jars of Jira 10.3 (Java 17 bytecode, as Jira 10 runs on 17/21)
+# 2. compile against the exact API jars of Jira 11 (Java 21 bytecode, as Jira 11 runs on 21)
 CP=$(ls "$API"/*.jar | tr '\n' ':')
-javac --release 17 -encoding UTF-8 -Xlint:all,-serial,-processing -cp "$CP" -d "$OUT/classes" \
+javac --release "$JAVA_RELEASE" -encoding UTF-8 -Xlint:all,-serial,-processing -cp "$CP" -d "$OUT/classes" \
   $(find "$B/java/src" "$B/java/gen" -name '*.java')
 
 # 3. assemble
@@ -53,10 +62,10 @@ rm -rf "$OUT/jar/META-INF/MANIFEST.MF"
 cp -r "$B/meta/META-INF/." "$OUT/jar/META-INF/"
 cp -r "$OUT/classes/." "$OUT/jar/"
 ( cd "$OUT/jar" && find . -name '*_fa_IR.properties' | sed 's|^\./||' | sort > atp-i18n-index.txt )
-IMPORTS=$(jdeps --multi-release 17 -verbose:package -cp "$CP" "$OUT/classes" 2>/dev/null \
-  | awk '$1 ~ /^ir\.arasstech/ && $3 !~ /^(java\.|javax\.annotation|ir\.arasstech)/ {print $3}' | sort -u | grep -v '^java\.' || true)
+IMPORTS=$(jdeps --multi-release "$JAVA_RELEASE" -verbose:package -cp "$CP" "$OUT/classes" 2>/dev/null \
+  | tr -d '\r' | awk '$1 ~ /^ir\.arasstech/ && $3 !~ /^(java\.|javax\.annotation|ir\.arasstech)/ {print $3}' | sort -u | grep -v '^java\.' || true)
 IMP_LINE=$(for p in $IMPORTS; do printf '%s;resolution:=optional,' "$p"; done | sed 's/,$//')
-python3 - "$VERSION" "$IMP_LINE" "$OUT/jar/META-INF/MANIFEST.MF" <<'PY'
+"$PY" - "$VERSION" "$IMP_LINE" "$OUT/jar/META-INF/MANIFEST.MF" <<'PY'
 import sys, textwrap
 v, imports, path = sys.argv[1], sys.argv[2], sys.argv[3]
 hdr = [

@@ -1,4 +1,4 @@
-/*! Arass Tech Persian · Mirror engine v0.2.0 · (c) Arass Tech
+/*! Arass Tech Persian · Mirror engine v0.2.1 · (c) Arass Tech
  *  Reads the page's own stylesheets once and writes an RTL counterpart for every rule
  *  that is tied to a side (left/right). Runs only for Persian users. */
 (function (w, d) {
@@ -55,6 +55,7 @@
         for (var i = 0; i < layers.length; i++) {
             var t = layers[i].trim(), m, r = t;
             if (t === 'left') { r = 'right'; } else if (t === 'right') { r = 'left'; } else if (t === '0' || t === '0px' || t === '0%') { r = '100%'; } else if (t === '100%') { r = '0%'; } else if ((m = /^(-?[\d.]+)%$/.exec(t))) { r = (100 - parseFloat(m[1])) + '%'; } else if ((m = /^(left|right)\s+(.+)$/.exec(t))) { r = SWAP_WORD[m[1]] + ' ' + m[2]; } else if (/^-?[\d.]+(px|em|rem)$/.test(t)) { r = 'right ' + t; }
+            else if (/^calc\(/i.test(t)) { r = 'calc(100% - ' + t + ')'; }    /* Jira 11's select arrow: calc(100% + 1.5px) → -1.5px from the left */
             if (r !== t) { changed = true; }
             layers[i] = r;
         }
@@ -121,19 +122,26 @@
             out.push('border-left:' + (br || 'none') + (br ? imp('border-right') : imp('border-left')));
             out.push('border-right:' + (bl || 'none') + (bl ? imp('border-left') : imp('border-right')));
         }
+        /* Shorthands that contain var() are re-asserted even when they are the same on both sides, like equal
+           pairs above: otherwise a plainer rule that was mirrored would outrank them in the mirrored layer
+           (Jira 11's select fields: "border-color: transparent" beat the later "border-color: var(--ds-border-input)"). */
+        var bd = val('border');
+        if (bd && /var\(/.test(bd)) { out.unshift('border:' + bd + imp('border')); }
         for (i = 0; i < BOX.length; i++) {
             p = BOX[i];
             var sv = val(p);
             if (!sv || !/var\(/.test(sv)) { continue; }
             var parts = splitWords(sv);
             if (p === 'border-radius') {
-                if (sv.indexOf('/') >= 0 || parts.length < 2) { continue; }
+                if (sv.indexOf('/') >= 0) { continue; }
                 /* expand to tl tr br bl, then swap left and right */
-                var q = parts.length === 2 ? [parts[0], parts[1], parts[0], parts[1]]
+                var q = parts.length === 1 ? [parts[0], parts[0], parts[0], parts[0]] : parts.length === 2 ? [parts[0], parts[1], parts[0], parts[1]]
                     : parts.length === 3 ? [parts[0], parts[1], parts[2], parts[1]] : parts.slice(0, 4);
-                if (q[0] !== q[1] || q[2] !== q[3]) { out.push(p + ':' + [q[1], q[0], q[3], q[2]].join(' ') + imp(p)); }
+                out.push(p + ':' + ((q[0] !== q[1] || q[2] !== q[3]) ? [q[1], q[0], q[3], q[2]].join(' ') : sv) + imp(p));
             } else if (parts.length === 4 && parts[1] !== parts[3]) {
                 out.push(p + ':' + [parts[0], parts[3], parts[2], parts[1]].join(' ') + imp(p));
+            } else {
+                out.push(p + ':' + sv + imp(p));
             }
         }
         var simple = ['float', 'clear', 'text-align'];
@@ -152,18 +160,26 @@
         return out.join(';');
     }
 
-    function walk(rules, buf) {
+    /* nested: inside a style rule (CSS nesting, used by Jira 11, e.g. ".issue-drop-zone__drop-icon { &::before {…} }").
+       Nested rules are written back nested, under the scoped parent, so "&" keeps its meaning. */
+    function walk(rules, buf, nested) {
         for (var i = 0; i < rules.length; i++) {
             var r = rules[i];
             try {
                 if (r.type === 1) {
                     var sel = r.selectorText;
                     if (!sel || /rtl|dir=|\[dir|CodeMirror|ace_|monaco|[.#]atp-/i.test(sel)) { continue; }
-                    var body = mirrorDecls(r.style);
-                    if (body) { buf.push(scope(sel) + '{' + body + '}'); }
+                    var body = mirrorDecls(r.style), kids = [];
+                    if (r.cssRules && r.cssRules.length) { walk(r.cssRules, kids, true); }
+                    if (body || kids.length) {
+                        buf.push((nested ? sel : scope(sel)) + '{' + body + (kids.length ? (body ? ';' : '') + kids.join('\n') : '') + '}');
+                    }
+                } else if (nested && r.style && !r.selectorText && !r.cssRules) {
+                    var decl = mirrorDecls(r.style);                        /* declarations after nested rules */
+                    if (decl) { buf.push(decl + ';'); }
                 } else if (r.type === 4 || r.type === 12) {
                     var inner = [];
-                    walk(r.cssRules, inner);
+                    walk(r.cssRules, inner, nested);
                     if (inner.length) {
                         var cond = r.type === 4 ? r.media.mediaText : r.conditionText;
                         buf.push((r.type === 4 ? '@media ' : '@supports ') + cond + '{' + inner.join('\n') + '}');
@@ -209,7 +225,7 @@
     }
 
     /* ---------- cache: mirrored CSS per stylesheet URL (batch URLs carry a content hash) ---------- */
-    var CACHE = 'atp-m4:';
+    var CACHE = 'atp-m5:';
     var cacheTidied = false;
     function tidyCache() {
         /* drop entries of older engine versions and keep the cache small: batch URLs change with every upgrade */

@@ -9,8 +9,10 @@ html.atp-rtl :is(.cv-smart-portal-title-container, .cv-global-level-header, .cv-
     text-align: right;
 }
 
-/* English sentences that are not translated keep correct punctuation */
-html.atp-rtl :is(.cv-description p, .cv-page-title-text, label, .description, .cv-help-text) {
+/* English sentences that are not translated keep correct punctuation.
+   Field names on the issue view too: a custom field called "t-date" reads "t-date:", as it does
+   when Jira wraps the name in a <label> (D-date), not ":t-date". */
+html.atp-rtl :is(.cv-description p, .cv-page-title-text, label, .description, .cv-help-text, dl > dt, .property-list .name) {
     unicode-bidi: plaintext;
 }
 

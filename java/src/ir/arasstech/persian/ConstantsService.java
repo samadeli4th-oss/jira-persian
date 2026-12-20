@@ -24,7 +24,7 @@ import java.util.logging.Logger;
  */
 class ConstantsService {
     private static final Logger LOG = Logger.getLogger(ConstantsService.class.getName());
-    static final Locale FA = new Locale("fa", "IR");
+    static final Locale FA = Locale.of("fa", "IR");
     static final String FA_STR = "fa_IR";
 
     /** Our type id → Jira's constant type, as ConstantsManager names it. */
