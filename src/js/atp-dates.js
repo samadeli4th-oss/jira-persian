@@ -632,6 +632,32 @@
         }
         return faNum(dd) + ' ' + J_MONTHS[m - 1] + ' ' + faNum(y) + (withTime ? '، ساعت ' + faNum(pad(hh) + ':' + pad(mi)) : '');
     }
+    /* the Gregorian date the way Jira writes it in English, from the page's own pattern ("dd/MMM/yy h:mm a") */
+    function javaDate(pat, dt) {
+        var h = dt.getHours();
+        return pat.replace(/'([^']*)'|y+|M+|d+|E+|H+|h+|m+|a/g, function (t, lit) {
+            if (lit !== undefined) { return lit || "'"; }
+            var n = t.length;
+            switch (t.charAt(0)) {
+                case 'y': return n === 2 ? pad(dt.getFullYear() % 100) : String(dt.getFullYear());
+                case 'M': return n >= 4 ? EN_LONG[dt.getMonth()] : n === 3 ? EN_SHORT[dt.getMonth()] : n === 2 ? pad(dt.getMonth() + 1) : String(dt.getMonth() + 1);
+                case 'd': return n === 2 ? pad(dt.getDate()) : String(dt.getDate());
+                case 'E': return n >= 4 ? EN_DAYS[dt.getDay()] : EN_DAYS[dt.getDay()].slice(0, 3);
+                case 'H': return n === 2 ? pad(h) : String(h);
+                case 'h': return n === 2 ? pad(h % 12 || 12) : String(h % 12 || 12);
+                case 'm': return pad(dt.getMinutes());
+                default: return h < 12 ? 'AM' : 'PM';
+            }
+        });
+    }
+    function englishText(dt, withTime) {
+        var m = d.querySelector('meta[name="ajs-date-' + (withTime ? 'complete' : 'dmy') + '"]');
+        return javaDate((m && m.content) || (withTime ? 'dd/MMM/yy h:mm a' : 'dd/MMM/yy'), dt);
+    }
+    /* Date tooltips: the Persian date, and the English date on the next line. The left-to-right mark keeps
+       the English line in order inside a right-to-left tooltip, and tells convAttrs it is already done. */
+    var EN_LINE = '\n\u200E';
+    function dualTitle(fa, en) { return fa + EN_LINE + en; }
     var MONTH_WORDS = new RegExp('(' + EN_SHORT.concat(EN_LONG, JAVA.shortMonths, JAVA.months).join('|') + ')', 'i');
     function isAbsolute(text) {
         var t = enNum(text);
@@ -659,10 +685,9 @@
             if (isAbsolute(txt)) {
                 el.textContent = jal;
                 if (ltrPage()) { el.setAttribute('dir', 'rtl'); }        /* isolated inside a left-to-right page */
-                if (!el.title || isAbsolute(el.title)) { el.title = el.getAttribute('data-atp-greg'); }
-            } else {
-                el.title = jalaliText(p.date, !p.dateOnly);
             }
+            var tip = dualTitle('\u200F' + jalaliText(p.date, !p.dateOnly), englishText(p.date, !p.dateOnly));
+            if (el.title !== tip) { el.title = tip; }
             el.setAttribute('data-atp-j', el.textContent);
         }
     }
@@ -750,7 +775,7 @@
         for (var e = el, i = 0; e && e.nodeType === 1 && i < 12; e = e.parentNode, i++) {
             if (TX_SKIP[e.nodeName] || e.isContentEditable) { return true; }
             var c = typeof e.className === 'string' ? e.className : '';
-            if (/\b(jql|CodeMirror|atp-jdp)/.test(c)) { return true; }
+            if (/\b(jql|CodeMirror|atp-jdp|atp-latin)/.test(c)) { return true; }      /* atp-latin: Gregorian text we show on purpose */
         }
         return false;
     }
@@ -801,10 +826,21 @@
         return faNum(25) + ' مهر ' + faNum(1405) + (withTime ? '، ساعت ' + faNum('09:30') : '');
     }
     function convText(node) {
-        var v = node.nodeValue;
+        var v = node.nodeValue, p = node.parentNode, cut = v ? v.indexOf(EN_LINE) : -1;
+        /* a two-line date tooltip that Jira shows as page text (AUI tooltips in the issue list): the Persian line
+           is already done; the English line goes on a line of its own and keeps its Latin digits */
+        if (cut >= 0) {
+            if (p && p.nodeType === 1 && !skipEl(p)) {
+                var en = node.ownerDocument.createElement('span');
+                en.className = 'atp-latin'; en.dir = 'ltr'; en.style.display = 'block';
+                en.textContent = v.slice(cut + EN_LINE.length);
+                node.nodeValue = v.slice(0, cut);
+                p.insertBefore(en, node.nextSibling);
+            }
+            return;
+        }
         if (!v || v.length > 400 || !/[A-Za-z0-9]/.test(v)) { return; }
         if (RX_JQL.test(v)) { return; }
-        var p = node.parentNode;
         if (!p || skipEl(p)) { return; }
         if (!isFa()) {                                                   /* "Jalali dates for all users": dates only */
             var rd = persianDates(v, true);
@@ -845,8 +881,14 @@
         if (el.nodeType !== 1 || TX_SKIP[el.nodeName]) { return; }
         for (var i = 0; i < TX_ATTRS.length; i++) {
             var a = el.getAttribute(TX_ATTRS[i]);
-            if (a && QUICK.test(a)) { var r = persianDates(a, !isFa()); if (r !== a) { el.setAttribute(TX_ATTRS[i], r); } }
-            else if (a && RX_COLOR.test(a)) { el.setAttribute(TX_ATTRS[i], a.replace(RX_COLOR, 'رنگ $1')); }
+            if (a && a.indexOf(EN_LINE) >= 0) { continue; }                 /* a two-line date tooltip, already done */
+            if (a && QUICK.test(a)) {
+                var r = persianDates(a, !isFa());
+                if (r !== a) {                                               /* a date tooltip keeps Jira's English text below */
+                    var dual = TX_ATTRS[i] === 'title' && (isFa() ? persianDates(a, true) !== a : true);
+                    el.setAttribute(TX_ATTRS[i], dual ? dualTitle(r, a) : r);
+                }
+            } else if (a && RX_COLOR.test(a)) { el.setAttribute(TX_ATTRS[i], a.replace(RX_COLOR, 'رنگ $1')); }
             else if (a && !RX_JQL.test(a)) { var ph = phrases(a); if (TX_ATTRS[i] === 'title') { ph = helpTitle(el, ph); } if (ph !== a) { el.setAttribute(TX_ATTRS[i], ph); } }
         }
     }

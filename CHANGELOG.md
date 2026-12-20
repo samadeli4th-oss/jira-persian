@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Date tooltips show two lines: the full Jalali date (with the time, for date-time values) and, below it, the Gregorian
+  date in English the way Jira writes it (`20/Dec/26 10:59 AM`, from the instance's own date format). Before, every
+  date tooltip ended up Jalali only, including the ones that were meant to show the Gregorian date. Jira's own tooltips
+  (the issue list) show the two lines too.
+
 ## 2.0.1.jira11 — security
 - Custom wording on the Translations tab can no longer carry HTML or script. Jira shows many translated texts as HTML,
   so a saved text may only use the tags its original text uses (the bundled Persian text or Jira's English text), exactly
