@@ -16,6 +16,9 @@
   and other texts stay in their language.
 - Jalali dates are shown in the right order on left-to-right pages.
 - The Persian date-format hint keeps the spaces around its example: «از قالب تاریخ (مثلاً ۲۵ مهر ۱۴۰۵) استفاده کنید».
+  Date-time fields show a time in the example too: «۲۵ مهر ۱۴۰۵، ساعت ۰۹:۳۰».
+- Customer portal: the hint above date fields, which Jira's Persian language pack leaves in English, is shown in Persian:
+  «تاریخ و ساعت را به این شکل وارد کنید: ۲۵ مهر ۱۴۰۵، ساعت ۰۹:۳۰.»
 
 ## 1.2.0 — free & open source
 - The app is now free and open source under the MIT license.

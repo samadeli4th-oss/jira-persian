@@ -391,11 +391,6 @@
             var b = e.target.closest('[data-t]');
             if (b && b.getAttribute('data-t') !== 'ap') { e.preventDefault(); stepTime(b.getAttribute('data-t'), e.deltaY < 0 ? 1 : -1); }
         }, { passive: false });
-        /* double-click on a day = select + confirm */
-        pop.addEventListener('dblclick', function (e) {
-            var b = e.target.closest('button[data-day]');
-            if (b && state) { e.preventDefault(); commit(state.jy, state.jm, +b.getAttribute('data-day')); }
-        });
         render();
         d.body.appendChild(pop);
         var vis = input.__atpDisp || input;
@@ -801,6 +796,10 @@
     }
     /* JQL shown as text (quick filters, filters) is code: never touch it */
     var RX_JQL = /\b(AND|OR|ORDER BY|is (?:not )?EMPTY|in \(|not in|currentUser\(\)|openSprints\(\)|now\(\))|\s(?:=|!=|~|>=|<=|<|>)\s/;
+    /* the example in date hints, written the way the Jalali box shows a date (and time) */
+    function hintExample(withTime) {
+        return faNum(25) + ' مهر ' + faNum(1405) + (withTime ? '، ساعت ' + faNum('09:30') : '');
+    }
     function convText(node) {
         var v = node.nodeValue;
         if (!v || v.length > 400 || !/[A-Za-z0-9]/.test(v)) { return; }
@@ -815,9 +814,16 @@
         var r = persianDuration(v);
         if (r === v) { r = persianDates(v); }
         if (/[dMy]{1,4}\/[dMy]{1,4}\/[dMy]{1,4}/.test(r)) {                 /* "(d/MMM/yy)" hints beside date fields */
+            /* the customer portal's hint has no Persian translation: "Enter the date (and time) in the following format: dd/MMM/yyyy h:mm a." */
+            r = r.replace(/Enter the date( and time)? in the following format:\s*[^.]*\./g, function (m, t) {
+                return (t ? 'تاریخ و ساعت' : 'تاریخ') + ' را به این شکل وارد کنید: ' + hintExample(!!t) + '.';
+            });
             /* "(d/MMM/yy)" or a bare "d/MMM/yyyy": only spaces inside brackets are taken, so the words around keep theirs */
-            r = r.replace(/\(\s*d{1,2}\/M{1,4}\/y{2,4}(?:\s+h{1,2}:mm\s*a)?\s*\)|d{1,2}\/M{1,4}\/y{2,4}(?:\s+h{1,2}:mm\s*a)?/g, function (m) { return '(مثلاً ' + faNum(25) + ' مهر ' + faNum(1405) + ')'; });
+            r = r.replace(/\(\s*d{1,2}\/M{1,4}\/y{2,4}(\s+[hHk]{1,2}:mm(?:\s*a)?)?\s*\)|d{1,2}\/M{1,4}\/y{2,4}(\s+[hHk]{1,2}:mm(?:\s*a)?)?/g, function (m, t1, t2) {
+                return '(مثلاً ' + hintExample(!!(t1 || t2)) + ')';
+            });
         }
+        r = r.replace(/^Explore date( and time)? formats in Jira$/, function (m, t) { return 'قالب‌های تاریخ' + (t ? ' و ساعت' : '') + ' در Jira'; });   /* the portal hint's link */
         if (RX_EN_DUR.test(r)) {                                          /* "1 day, 2 hours" */
             RX_EN_DUR.lastIndex = 0;
             r = r.replace(RX_EN_DUR, function (m, n, unit, comma) { return n + ' ' + EN_DUR_FA[unit.toLowerCase()] + (comma ? ', ' : ''); });
