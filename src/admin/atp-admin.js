@@ -1,4 +1,4 @@
-/*! Arass Tech Persian · settings page v2.0.1.jira11 · (c) Arass Tech */
+/*! Arass Tech Persian · settings page v2.0.2.jira11 · (c) Arass Tech */
 (function (w, d) {
     'use strict';
     if (w.ATP_ADMIN_LOADED) { return; }

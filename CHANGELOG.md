@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.2.jira11 — date tooltips
 - Date tooltips show two lines: the full Jalali date (with the time, for date-time values) and, below it, the Gregorian
   date in English the way Jira writes it (`20/Dec/26 10:59 AM`, from the instance's own date format). Before, every
   date tooltip ended up Jalali only, including the ones that were meant to show the Gregorian date. Jira's own tooltips
