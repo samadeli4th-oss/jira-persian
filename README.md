@@ -41,7 +41,7 @@
 </div>
 
 ```bash
-# 0) the jar is in your home folder on the server (e.g. scp arasstech-persian-jsm-1.2.0.jar USER@SERVER:)
+# 0) the jar is in your home folder on the server (e.g. scp arasstech-persian-jsm-2.0.0.jira11.jar USER@SERVER:)
 P=/var/atlassian/application-data/jira/plugins/installed-plugins   # <jira-home>/plugins/installed-plugins
 
 # 1) stop Jira
@@ -49,7 +49,7 @@ sudo systemctl stop jira
 
 # 2) remove the previous version (if any) and install the new one
 sudo sh -c "rm -f $P/arasstech-persian-jsm-*.jar"
-sudo install -o jira -g jira -m 644 ~/arasstech-persian-jsm-1.2.0.jar "$P"/
+sudo install -o jira -g jira -m 644 ~/arasstech-persian-jsm-2.0.0.jira11.jar "$P"/
 sudo ls -l "$P" | grep arasstech
 
 # 3) start Jira
@@ -70,7 +70,7 @@ sudo systemctl start jira
 
 ```bash
 sudo bash tools/collect-jira-api.sh /opt/atlassian/jira   # copies Jira's API jars into ./lib
-bash tools/build.sh 1.2.0                                 # → dist/arasstech-persian-jsm-1.2.0.jar
+bash tools/build.sh 2.0.0.jira11                          # → dist/arasstech-persian-jsm-2.0.0.jira11.jar
 ```
 
 <div dir="rtl">

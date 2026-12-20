@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased — Jira 11
+## 2.0.0.jira11 — Jira 11
 - Targets Jira Software / Jira Service Management Data Center 11 (Jakarta EE, Java 21).
 - The settings servlet uses `jakarta.servlet` instead of `javax.servlet`.
 - Build: compiles to Java 21 (`JAVA_RELEASE` overrides it), works in Git Bash on Windows (`python` fallback, line endings kept).
 - Spring context uses the version-free `spring-beans.xsd`; `.gitattributes` keeps shell scripts LF so they run on Linux servers.
-- `tools/build.sh` refuses versions Jira cannot install (use `2.0.0` or `2.0.0.dev`, not `2.0.0-dev`).
+- `tools/build.sh` refuses versions Jira cannot install (use `2.0.0` or `2.0.0.dev`, not `2.0.0-dev`),
+  and stamps versions with a qualifier (`2.0.0.jira11`) whole, so the next build can replace them.
 - Fixed for Jira 11: date fields got a second, empty Jalali box (and the time-zone value «Asia/Tehran»), because Jira 11
   adds a hidden `:offset` input to every date field.
 - New Jalali date and date-time picker, laid out like Jira's own: year and month arrows around «امروز», no week numbers,

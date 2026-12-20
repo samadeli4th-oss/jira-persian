@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the installable jar:  tools/build.sh 1.2.0
+# Builds the installable jar:  tools/build.sh 2.0.0.jira11
 # Needs: JDK 21+ (javac, jar, jdeps), python3 (or python), and Jira's API jars in ./lib (see tools/collect-jira-api.sh).
 set -euo pipefail
 JAVA_RELEASE="${JAVA_RELEASE:-21}"
@@ -37,14 +37,14 @@ d = open(B + '/i18n/dict.min.json', encoding='utf-8', newline='').read().strip()
 t = open(B + '/atp-admin.js.tpl', encoding='utf-8', newline='').read()
 assert '__DICT__' in t
 t = t.replace('__DICT__', d)
-t = re.sub(r'settings page v[0-9.]+', 'settings page v' + v, t)
+t = re.sub(r'settings page v[0-9][0-9A-Za-z._-]*', 'settings page v' + v, t)
 open(B + '/src/admin/atp-admin.js', 'w', encoding='utf-8', newline='').write(t)
 for f in ['src/js/atp-boot.js', 'src/js/atp-dates.js', 'src/js/atp-mirror.js', 'src/css/atp-rtl.css']:
     p = B + '/' + f
     s = open(p, encoding='utf-8', newline='').read()
-    s2 = re.sub(r'(\*! Arass Tech Persian[^*]*?· )v[0-9.]+', r'\g<1>v' + v, s, count=1)
-    s2 = re.sub(r"(setAttribute\('data-atp', ')[0-9.]+('\))", r'\g<1>' + v + r'\g<2>', s2)
-    s2 = re.sub(r"(ATP\.version = ')[0-9.]+(')", r'\g<1>' + v + r'\g<2>', s2)
+    s2 = re.sub(r'(\*! Arass Tech Persian[^*]*?· )v[0-9][0-9A-Za-z._-]*', r'\g<1>v' + v, s, count=1)
+    s2 = re.sub(r"(setAttribute\('data-atp', ')[0-9][0-9A-Za-z._-]*('\))", r'\g<1>' + v + r'\g<2>', s2)
+    s2 = re.sub(r"(ATP\.version = ')[0-9][0-9A-Za-z._-]*(')", r'\g<1>' + v + r'\g<2>', s2)
     open(p, 'w', encoding='utf-8', newline='').write(s2)
 x = open(B + '/src/atlassian-plugin.xml', encoding='utf-8', newline='').read()
 x = re.sub(r'<version>[^<]+</version>', '<version>' + v + '</version>', x, count=1)
