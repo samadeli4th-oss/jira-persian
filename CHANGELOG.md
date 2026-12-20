@@ -22,7 +22,8 @@
 - Right-to-left layout, fixed for Jira 11:
   - dropdown arrows sit on the left, no longer on top of the text;
   - Epic Link, Sprint and other search dropdowns keep their left and right borders;
-  - rules written with CSS nesting (e.g. the attachment drop zone's icon) are mirrored too.
+  - rules written with CSS nesting (e.g. the attachment drop zone's icon) are mirrored too;
+  - English field names on the issue view keep their colon at the end («t-date:», not «:t-date»).
 
 ## 1.2.0 — free & open source
 - The app is now free and open source under the MIT license.
