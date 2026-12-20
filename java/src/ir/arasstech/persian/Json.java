@@ -5,21 +5,34 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Tiny, dependency-free JSON reader/writer (objects, arrays, strings, numbers, booleans, null). */
+/**
+ * Tiny, dependency-free JSON reader/writer (objects, arrays, strings, numbers, booleans, null).
+ * Anything the reader cannot read, including text nested deeper than {@link #MAX_DEPTH}, is an IllegalArgumentException.
+ */
 final class Json {
+    static final int MAX_DEPTH = 64;
     private final String s;
     private int i;
+    private int depth;
 
     private Json(String s) { this.s = s; }
 
     static Object parse(String text) {
         if (text == null || text.trim().isEmpty()) { return null; }
         Json p = new Json(text);
-        p.ws();
-        Object v = p.value();
-        p.ws();
-        if (p.i != p.s.length()) { throw new IllegalArgumentException("Trailing characters at " + p.i); }
-        return v;
+        try {
+            p.ws();
+            Object v = p.value();
+            p.ws();
+            if (p.i != p.s.length()) { throw new IllegalArgumentException("Trailing characters at " + p.i); }
+            return v;
+        } catch (IndexOutOfBoundsException | NumberFormatException e) {     /* text ends early, or a bad unicode escape */
+            throw new IllegalArgumentException("Malformed JSON at " + p.i, e);
+        }
+    }
+
+    private void enter() {
+        if (++depth > MAX_DEPTH) { throw new IllegalArgumentException("Nested deeper than " + MAX_DEPTH); }
     }
 
     @SuppressWarnings("unchecked")
@@ -43,9 +56,10 @@ final class Json {
     }
 
     private Map<String, Object> object() {
+        enter();
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         i++; ws();
-        if (s.charAt(i) == '}') { i++; return m; }
+        if (s.charAt(i) == '}') { i++; depth--; return m; }
         while (true) {
             ws();
             String k = string();
@@ -55,21 +69,22 @@ final class Json {
             m.put(k, value());
             ws();
             char c = s.charAt(i++);
-            if (c == '}') { return m; }
+            if (c == '}') { depth--; return m; }
             if (c != ',') { throw new IllegalArgumentException("Expected , at " + (i - 1)); }
         }
     }
 
     private List<Object> array() {
+        enter();
         List<Object> l = new ArrayList<Object>();
         i++; ws();
-        if (s.charAt(i) == ']') { i++; return l; }
+        if (s.charAt(i) == ']') { i++; depth--; return l; }
         while (true) {
             ws();
             l.add(value());
             ws();
             char c = s.charAt(i++);
-            if (c == ']') { return l; }
+            if (c == ']') { depth--; return l; }
             if (c != ',') { throw new IllegalArgumentException("Expected , at " + (i - 1)); }
         }
     }

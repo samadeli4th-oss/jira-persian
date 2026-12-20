@@ -9,6 +9,8 @@
     root.setAttribute('data-ready', '1');
     var CTX = root.getAttribute('data-ctx') || '';
     var VERSION = root.getAttribute('data-version') || '';
+    var TOKEN = root.getAttribute('data-token') || '';                  /* Jira's XSRF token, required on every change */
+    var SYSADMIN = root.getAttribute('data-sysadmin') === 'true';       /* only system administrators change wording */
     var API = CTX + '/plugins/servlet/atp/api/';
     var DICT = __DICT__;
     var TYPES = [
@@ -30,8 +32,8 @@
         return n;
     }
     function api(method, path, body) {
-        var opts = { method: method, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-ATP-Request': '1', 'X-Atlassian-Token': 'no-check' } };
-        if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+        var opts = { method: method, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-ATP-Request': '1' } };
+        if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.headers['X-ATP-Token'] = TOKEN; opts.body = JSON.stringify(body); }
         return fetch(API + path, opts).then(function (r) {
             return r.text().then(function (t) {
                 var j = null;
@@ -58,6 +60,10 @@
             setTimeout(function () {
                 w.location.href = CTX + '/secure/admin/WebSudoAuthenticate!default.jspa?webSudoDestination=' + encodeURIComponent('/plugins/servlet/atp/admin');
             }, 1200);
+            return;
+        }
+        if (e && e.status === 403 && e.body && e.body.xsrf) {
+            say('err', 'نشست این صفحه منقضی شده است (مثلاً پس از ورود دوباره). صفحه را تازه کنید و دوباره ذخیره کنید.');
             return;
         }
         say('err', 'ذخیره انجام نشد: ' + (e && e.message ? e.message : 'خطای ناشناخته'));
@@ -197,7 +203,7 @@
     function buildTranslations(pane) {
         pane.appendChild(el('div', { 'class': 'atp-loading', text: 'در حال بارگذاری فهرست ترجمه‌ها…' }));
         Promise.all([loadCatalog(), api('GET', 'overrides')]).then(function (res) {
-            var cat = res[0], overrides = res[1] || {}, edits = {};
+            var cat = res[0], overrides = res[1] || {}, edits = {}, invalid = {};
             pane.innerHTML = '';
             var card = el('div', { 'class': 'atp-card' }, [
                 el('h2', { text: 'ویرایش ترجمه‌ها' }),
@@ -223,17 +229,21 @@
             var exp = el('button', { 'class': 'atp-btn', type: 'button', text: 'خروجی گرفتن (JSON)' });
             var imp = el('button', { 'class': 'atp-btn', type: 'button', text: 'ورود از فایل' });
             var file = el('input', { type: 'file', accept: 'application/json,.json', 'class': 'atp-hidden' });
-            card.appendChild(el('div', { 'class': 'atp-actions' }, [save, exp, imp, file,
-                el('span', { 'class': 'atp-muted', text: 'تغییرات از بارگذاری بعدی هر صفحه برای همه‌ی کاربران فارسی اعمال می‌شود.' })]));
+            /* custom wording reaches every page Persian users see: only system administrators change it (the server checks too) */
+            card.appendChild(el('div', { 'class': 'atp-actions' }, SYSADMIN ? [save, exp, imp, file,
+                el('span', { 'class': 'atp-muted', text: 'تغییرات از بارگذاری بعدی هر صفحه برای همه‌ی کاربران فارسی اعمال می‌شود.' })] : [exp,
+                el('span', { 'class': 'atp-muted', text: 'فقط مدیران سیستم Jira می‌توانند متن‌ها را تغییر دهند؛ شما می‌توانید آن‌ها را ببینید و از آن‌ها خروجی بگیرید.' })]));
             /* any other key — e.g. texts of other apps — can be given Persian wording too */
             var addKey = el('input', { type: 'text', placeholder: 'کلید متن (مثلاً com.example.button.save)', dir: 'ltr', 'aria-label': 'کلید متن' });
             var addVal = el('input', { type: 'text', placeholder: 'متن فارسی', dir: 'auto', 'aria-label': 'متن فارسی' });
             var addBtn = el('button', { 'class': 'atp-btn', type: 'button', text: 'افزودن' });
-            card.appendChild(el('div', { 'class': 'atp-card atp-add' }, [
-                el('h2', { text: 'افزودن متن با کلید' }),
-                el('p', { 'class': 'atp-sub', text: 'برای متن‌هایی که در فهرست نیستند (مثلاً متن افزونه‌های دیگر)، کلید ترجمه‌ی آن را بنویسید. کلید هر متن را می‌توانید با افزودن \u2066?i18ntranslate=on\u2069 به آدرس صفحه در Jira ببینید.' }),
-                el('div', { 'class': 'atp-toolbar' }, [addKey, addVal, addBtn])
-            ]));
+            if (SYSADMIN) {
+                card.appendChild(el('div', { 'class': 'atp-card atp-add' }, [
+                    el('h2', { text: 'افزودن متن با کلید' }),
+                    el('p', { 'class': 'atp-sub', text: 'برای متن‌هایی که در فهرست نیستند (مثلاً متن افزونه‌های دیگر)، کلید ترجمه‌ی آن را بنویسید. کلید هر متن را می‌توانید با افزودن \u2066?i18ntranslate=on\u2069 به آدرس صفحه در Jira ببینید.' }),
+                    el('div', { 'class': 'atp-toolbar' }, [addKey, addVal, addBtn])
+                ]));
+            }
             pane.appendChild(card);
 
             var byKey = {};
@@ -275,8 +285,9 @@
                 out.forEach(function (row) {
                     var key = row[0];
                     var val = edits.hasOwnProperty(key) ? edits[key] : (overrides[key] || '');
-                    var input = el('input', { type: 'text', value: val, placeholder: row[2], dir: 'auto' });
-                    var tr = el('tr', { 'class': (overrides.hasOwnProperty(key) ? 'is-overridden' : '') + (edits.hasOwnProperty(key) ? ' is-changed' : '') }, [
+                    var input = el('input', { type: 'text', value: val, placeholder: row[2], dir: 'auto', disabled: !SYSADMIN });
+                    var tr = el('tr', { 'class': (overrides.hasOwnProperty(key) ? 'is-overridden' : '') + (edits.hasOwnProperty(key) ? ' is-changed' : '') +
+                        (invalid.hasOwnProperty(key) ? ' is-invalid' : '') }, [
                         el('td', {}, [el('div', { 'class': 'atp-key', text: key })]),
                         el('td', {}, [el('div', { 'class': 'atp-en', text: row[1] || '—' })]),
                         el('td', { text: row[2] }),
@@ -284,6 +295,8 @@
                     ]);
                     input.addEventListener('input', function () {
                         edits[key] = input.value;
+                        delete invalid[key];
+                        tr.classList.remove('is-invalid');
                         tr.classList.add('is-changed');
                         save.disabled = false;
                     });
@@ -292,6 +305,12 @@
                 if (!out.length) { tbody.appendChild(el('tr', {}, [el('td', { colspan: '4', 'class': 'atp-muted', text: 'نتیجه‌ای پیدا نشد.' })])); }
                 count.textContent = (out.length >= 60 ? '۶۰ نتیجه‌ی اول نمایش داده می‌شود؛ جستجو را دقیق‌تر کنید.' : '') +
                     (Object.keys(overrides).length ? '  ' + Object.keys(overrides).length.toLocaleString('fa-IR') + ' متن ویرایش‌شده' : '');
+            }
+            /* rows that cannot be saved stay red, also after a new search, until they are edited */
+            function markBad(keys, msg) {
+                keys.forEach(function (k) { ensureRow(k); invalid[k] = true; });
+                group.value = '*'; q.value = ''; render();
+                say('err', msg + ' ' + keys.slice(0, 5).join('، ') + (keys.length > 5 ? '، …' : ''));
             }
             var t = 0;
             q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(render, 160); });
@@ -312,20 +331,24 @@
                     if (!v || (byKey[k] && v === byKey[k][2])) { delete next[k]; } else { next[k] = v; }
                 }
                 if (bad.length) {
-                    group.value = '*'; render();
-                    Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function (tr) {
-                        var kd = tr.querySelector('.atp-key');
-                        if (kd && bad.indexOf(kd.textContent) >= 0) { tr.classList.add('is-invalid'); }
-                    });
-                    say('err', 'ذخیره نشد: در ' + bad.length.toLocaleString('fa-IR') + ' متن، جای‌نگهدارهایی مثل {0} با متن انگلیسی یکی نیست. ردیف‌های قرمز را اصلاح کنید: ' + bad.slice(0, 5).join('، '));
+                    markBad(bad, 'ذخیره نشد: در ' + bad.length.toLocaleString('fa-IR') + ' متن، جای‌نگهدارهایی مثل {0} با متن انگلیسی یکی نیست. ردیف‌های قرمز را اصلاح کنید:');
                     return;
                 }
                 save.disabled = true;
                 api('PUT', 'overrides', next).then(function (saved) {
-                    overrides = saved || next; edits = {};
+                    overrides = saved || next; edits = {}; invalid = {};
                     say('ok', 'ترجمه‌ها ذخیره شد. برای برگرداندن یک متن به ترجمه‌ی پیش‌فرض، کادر آن را خالی کنید و دوباره ذخیره کنید.');
                     render();
-                }).catch(function (e) { save.disabled = false; failed(e); });
+                }).catch(function (e) {
+                    save.disabled = false;
+                    /* the server refuses HTML and characters such as " ' > that the original text does not have; nothing was saved */
+                    if (e && e.status === 400 && e.body && e.body.invalid && e.body.invalid.length) {
+                        markBad(e.body.invalid, 'ذخیره نشد: ' + e.body.invalid.length.toLocaleString('fa-IR') +
+                            ' متن برچسب HTML یا نویسه‌هایی مثل " یا \' یا > دارد که در متن اصلی نیست. ردیف‌های قرمز را اصلاح یا خالی کنید:');
+                        return;
+                    }
+                    failed(e);
+                });
             });
             exp.addEventListener('click', function () {
                 var blob = new Blob([JSON.stringify(overrides, null, 2)], { type: 'application/json' });
@@ -393,7 +416,7 @@
                 body.append(e.name, v);
             });
             if (!body.has('update')) { body.append('update', 'update'); }
-            if (!body.has('atl_token') && meta) { body.append('atl_token', meta.getAttribute('content')); }
+            if (!body.has('atl_token') && (meta || TOKEN)) { body.append('atl_token', meta ? meta.getAttribute('content') : TOKEN); }
             return fetch(CTX + '/secure/admin/ViewTranslations.jspa', { method: 'POST', credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() });
         }).then(function () { return trForm(type); }).then(function (x) {

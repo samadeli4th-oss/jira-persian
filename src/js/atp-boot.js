@@ -1,9 +1,9 @@
-/*! Arass Tech Persian for Jira Service Management · v2.0.0.jira11 · (c) Arass Tech */
+/*! Arass Tech Persian for Jira Service Management · v2.0.1.dev1 · (c) Arass Tech */
 (function (w, d) {
     'use strict';
     var root = d.documentElement;
     if (!root || root.getAttribute('data-atp')) { return; }
-    root.setAttribute('data-atp', '2.0.0.jira11');
+    root.setAttribute('data-atp', '2.0.1.dev1');
     root.classList.add('atp');
 
     /* ---------- settings (saved by admins on the Arass Tech Persian settings page) ---------- */
@@ -57,7 +57,7 @@
     var S = readSettings();
     w.ATP = w.ATP || {};
     w.ATP.settings = S;
-    w.ATP.version = '2.0.0.jira11';
+    w.ATP.version = '2.0.1.dev1';
 
     var isFa = false;
     var isPortal = /\/servicedesk\/customer\//.test(w.location.pathname);
@@ -120,7 +120,7 @@
             var f = list[i];
             decorateFrame(f);                                               /* idempotent */
             if (!f.getAttribute('data-atp')) {
-                f.setAttribute('data-atp', '2.0.0.jira11');
+                f.setAttribute('data-atp', '2.0.1.dev1');
                 f.addEventListener('load', function () { decorateFrame(this); });   /* editors may rewrite the frame */
             }
         }

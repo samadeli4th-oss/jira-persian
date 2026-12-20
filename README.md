@@ -41,7 +41,10 @@
 </div>
 
 ```bash
-# 0) the jar is in your home folder on the server (e.g. scp arasstech-persian-jsm-2.0.0.jira11.jar USER@SERVER:)
+# 0) the jar and its .sha256 file are in your home folder on the server
+#    (e.g. scp arasstech-persian-jsm-2.0.1.jira11.jar arasstech-persian-jsm-2.0.1.jira11.jar.sha256 USER@SERVER:)
+#    check the download first: it must print "OK", otherwise do not install it
+(cd ~ && sha256sum -c arasstech-persian-jsm-2.0.1.jira11.jar.sha256)
 P=/var/atlassian/application-data/jira/plugins/installed-plugins   # <jira-home>/plugins/installed-plugins
 
 # 1) stop Jira
@@ -49,7 +52,7 @@ sudo systemctl stop jira
 
 # 2) remove the previous version (if any) and install the new one
 sudo sh -c "rm -f $P/arasstech-persian-jsm-*.jar"
-sudo install -o jira -g jira -m 644 ~/arasstech-persian-jsm-2.0.0.jira11.jar "$P"/
+sudo install -o jira -g jira -m 644 ~/arasstech-persian-jsm-2.0.1.jira11.jar "$P"/
 sudo ls -l "$P" | grep arasstech
 
 # 3) start Jira
@@ -57,6 +60,8 @@ sudo systemctl start jira
 ```
 
 <div dir="rtl">
+
+پیش از نصب، فایل `.sha256` همان نسخه را هم از صفحه‌ی انتشار بگیرید و با دستور قدم ۰ بررسی کنید؛ اگر «OK» چاپ نشد، فایل را نصب نکنید. در ویندوز: خروجی `Get-FileHash -Algorithm SHA256` را با متن فایل `.sha256` مقایسه کنید.
 
 همه‌ی دستورها را با همان کاربری بزنید که فایل را در پوشه‌ی خانگی‌اش گذاشته‌اید. اگر Jira به‌صورت سرویس `jira` نصب نشده، به‌جای `systemctl` از `sudo /opt/atlassian/jira/bin/stop-jira.sh` و `sudo -u jira /opt/atlassian/jira/bin/start-jira.sh` استفاده کنید.
 
@@ -70,7 +75,7 @@ sudo systemctl start jira
 
 ```bash
 sudo bash tools/collect-jira-api.sh /opt/atlassian/jira   # copies Jira's API jars into ./lib
-bash tools/build.sh 2.0.0.jira11                          # → dist/arasstech-persian-jsm-2.0.0.jira11.jar
+bash tools/build.sh 2.0.1.jira11                          # → dist/arasstech-persian-jsm-2.0.1.jira11.jar (+ .sha256)
 ```
 
 <div dir="rtl">
@@ -95,6 +100,8 @@ right-to-left layout for agents and the customer portal, the bundled Vazirmatn t
 with a Jalali date picker. Data is still stored in Gregorian. English users are not affected.
 
 - **Download:** [latest release](../../releases/latest)
+- **Verify:** every release has a `.sha256` file next to the jar. Run `sha256sum -c <jar>.sha256` (it must print `OK`),
+  or on Windows compare `Get-FileHash -Algorithm SHA256 <jar>` with it, before installing.
 - **Install:** stop Jira, copy the jar into `<jira-home>/plugins/installed-plugins/`, start Jira
   (on a cluster, use the shared home).
   Each user then picks *Profile → Preferences → Language → Persian (Iran)*.

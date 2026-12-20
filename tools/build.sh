@@ -15,6 +15,8 @@ VERSION="${1:?usage: tools/build.sh <version>}"
 B="$(cd "$(dirname "$0")/.." && pwd)"
 API="${JIRA_API_DIR:-$B/lib}"
 ls "$API"/jira-api-*.jar >/dev/null 2>&1 || { echo "Jira API jars not found in $API — run tools/collect-jira-api.sh first" >&2; exit 1; }
+# 0. checks that need no Jira (wording rules, JSON reader): a failing check stops the build
+bash "$B/tools/test.sh"
 OUT="$B/build"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/jar"
 
@@ -33,7 +35,9 @@ EOF
 import sys, json, re
 v = sys.argv[1]
 B = sys.argv[2]
-d = open(B + '/i18n/dict.min.json', encoding='utf-8', newline='').read().strip()
+# the dictionary is pasted into the settings page's script: read it as JSON and write it back, so it can only ever be data
+d = json.dumps(json.loads(open(B + '/i18n/dict.min.json', encoding='utf-8').read()), ensure_ascii=False, separators=(',', ':'))
+d = d.replace('</', '<\\/').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
 t = open(B + '/atp-admin.js.tpl', encoding='utf-8', newline='').read()
 assert '__DICT__' in t
 t = t.replace('__DICT__', d)
@@ -96,3 +100,11 @@ rm -f "$JAR"
 ( cd "$OUT/jar" && jar --create --file "$JAR" --manifest META-INF/MANIFEST.MF $(ls -A | grep -v '^META-INF$') META-INF/spring META-INF/plugin-components $(ls META-INF | grep -v -e MANIFEST.MF -e spring -e plugin-components | sed 's|^|META-INF/|') )
 ls -l "$JAR"
 echo "imports: $IMPORTS" | tr '\n' ' '; echo
+# 4. checksum, published with the release so installers can check the jar: sha256sum -c <jar>.sha256
+"$PY" - "$JAR" <<'PY'
+import sys, hashlib, os
+p = sys.argv[1]
+h = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+open(p + '.sha256', 'w', encoding='ascii', newline='\n').write(h + '  ' + os.path.basename(p) + '\n')
+print('sha256: ' + h + '  (' + os.path.basename(p) + '.sha256)')
+PY
