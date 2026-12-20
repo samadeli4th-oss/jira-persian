@@ -19,6 +19,10 @@
   Date-time fields show a time in the example too: «۲۵ مهر ۱۴۰۵، ساعت ۰۹:۳۰».
 - Customer portal: the hint above date fields, which Jira's Persian language pack leaves in English, is shown in Persian:
   «تاریخ و ساعت را به این شکل وارد کنید: ۲۵ مهر ۱۴۰۵، ساعت ۰۹:۳۰.»
+- Right-to-left layout, fixed for Jira 11:
+  - dropdown arrows sit on the left, no longer on top of the text;
+  - Epic Link, Sprint and other search dropdowns keep their left and right borders;
+  - rules written with CSS nesting (e.g. the attachment drop zone's icon) are mirrored too.
 
 ## 1.2.0 — free & open source
 - The app is now free and open source under the MIT license.
