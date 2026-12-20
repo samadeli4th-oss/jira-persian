@@ -3,7 +3,7 @@
 
     <plugin-info>
         <description>Persian (فارسی) for Jira Service Management Data Center by Arass Tech: Persian locale with full translation of Jira and Jira Service Management, Vazirmatn typeface, right-to-left layout and Jalali (Shamsi) dates and date picker for Persian users. Free and open source (MIT license).</description>
-        <version>2.0.0.jira11</version>
+        <version>2.0.1.dev1</version>
         <vendor name="Arass Tech" url="https://arasstech.ir"/>
         <param name="plugin-icon">images/plugin-icon.png</param>
         <param name="plugin-logo">images/plugin-logo.png</param>

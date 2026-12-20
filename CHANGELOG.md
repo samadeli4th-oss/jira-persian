@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.0.1.jira11 — security
+- Custom wording on the Translations tab can no longer carry HTML or script. Jira shows many translated texts as HTML,
+  so a saved text may only use the tags its original text uses (the bundled Persian text or Jira's English text), exactly
+  as written there, and no more `"` `'` `>` `` ` `` `\` or character references (`&#39;`…) than the original has.
+  Texts that break this are refused when saving (their rows turn red), and texts like that saved with an earlier version
+  are no longer applied: they stay in the list so they can be fixed or cleared, and `atlassian-jira.log` names them.
+- Only Jira **system** administrators can save custom wording. Jira administrators still see it and can export it.
+- Every change made on the settings page needs Jira's XSRF token for the session; a page left open across a new login
+  asks to be refreshed.
+- The settings servlet is marked `@AdminOnly`, so Jira itself lets only administrators in, and every path goes through
+  one access check (signed in, administrator, secure administrator session).
+- Removed two endpoints the settings page no longer used (`PUT …/atp/api/constants` and `…/atp/api/status`); status,
+  priority, resolution and issue type names are saved through Jira's own Translations screen, as before.
+- The JSON reader refuses text nested more than 64 levels deep or cut short (answered with 400 instead of a server error).
+- Build: `tools/test.sh` checks the wording rules and the JSON reader, and `tools/build.sh` runs it first; the dictionary
+  pasted into the settings page is read as JSON and written back, so it can only be data; every jar gets a
+  `.sha256` file to publish with the release (see the README for checking it before installing).
+
 ## 2.0.0.jira11 — Jira 11
 - Targets Jira Software / Jira Service Management Data Center 11 (Jakarta EE, Java 21).
 - The settings servlet uses `jakarta.servlet` instead of `javax.servlet`.
