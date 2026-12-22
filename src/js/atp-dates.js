@@ -1,4 +1,4 @@
-/*! Arass Tech Persian · Jalali dates & date picker v0.6.0 · (c) Arass Tech
+/*! Arass Tech Persian · Jalali dates & date picker v0.7.0 · (c) Arass Tech
  *  For Persian users: shows dates in the Jalali (Shamsi) calendar and replaces Jira's date picker
  *  with a Jalali one. Values are still written in the exact Gregorian format Jira's server expects
  *  for the Persian locale, so nothing changes in the database. */
@@ -393,7 +393,7 @@
         }, { passive: false });
         render();
         d.body.appendChild(pop);
-        var vis = input.__atpDisp || input;
+        var vis = input.__atpDisp || input.__atpAnchor || input;
         var r = (anchor || vis).getBoundingClientRect(), ir = vis.getBoundingClientRect();
         var top = ir.bottom + w.pageYOffset + 4, right = Math.max(ir.right, r.right);
         var left = right + w.pageXOffset - pop.offsetWidth;
@@ -562,6 +562,7 @@
     var TRIGGER = 'a[id$="-trigger"], button[id^="trigger-"], .trigger-show-date-picker, .show-date-picker, input.trigger-date-picker, input.atp-jdp-disp, ' +
         '.aui-iconfont-calendar, .icon-date, .icon-calendar, .datepicker-trigger';
     function onTrigger(e) {
+        if (onAkPointer(e)) { return; }
         var t = e.target.closest && e.target.closest(TRIGGER);
         if (!t) { return; }
         var input = inputForTrigger(t);
@@ -591,6 +592,149 @@
         if (e.stopImmediatePropagation) { e.stopImmediatePropagation(); }
         if (pop && state && state.input === real) { return; }
         open(real, t);
+    }
+
+    /* ===== Atlassian's React date pickers (Assets object forms in Jira 11). They have no plain input and no
+       Calendar.setup: the Jalali picker opens instead of their Gregorian calendar, works on a detached stand-in
+       input, and the chosen date goes back through the picker's own onChange, the way the picker itself would. ===== */
+    function fiberOf(el) {
+        for (var k in el) {
+            if (k.indexOf('__reactFiber$') === 0 || k.indexOf('__reactInternalInstance$') === 0) { return el[k]; }
+        }
+        return null;
+    }
+    /* the DatePicker behind a combobox input, or the DateTimePicker it belongs to: { props, time } */
+    function akPicker(input) {
+        var f = fiberOf(input), date = null, lv = -1, i, p;
+        for (i = 0; f && i < 40; i++, f = f.return) {
+            p = f.memoizedProps;
+            if (!p || typeof f.type === 'string' || typeof p.onChange !== 'function') { continue; }
+            if (!date) {
+                if ('dateFormat' in p && !('menuIsOpen' in p) && !('timeFormat' in p)) { date = p; lv = i; }
+            } else if (i - lv > 12) {
+                break;
+            } else if (p.datePickerProps && p.timePickerProps) {
+                return { props: p, time: true };
+            }
+        }
+        return date ? { props: date, time: false } : null;
+    }
+    function akFmt(pk) { return pk.time ? '%Y-%m-%d %I:%M %p' : '%Y-%m-%d'; }
+    /* the picker's hidden form input (<input type="hidden" name="date-time-177">), which always holds the value */
+    function akHidden(input) {
+        for (var el = input.parentNode, i = 0; el && el.querySelector && i < 8; el = el.parentNode, i++) {
+            var h = el.querySelector('input[type="hidden"][name]:not([name=""])');
+            if (h) { return h; }
+        }
+        return null;
+    }
+    /* "2026-12-21", or an ISO date-time such as "2026-12-21T06:00:00.000Z" (Assets stores date-only values that way too) */
+    function akRead(pk, input) {
+        var h = akHidden(input), v = (h && h.value) || pk.props.value, m;
+        if (!v || typeof v !== 'string') { return null; }
+        m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+        if (m) { return new Date(+m[1], +m[2] - 1, +m[3]); }
+        var dt = new Date(v);
+        if (isNaN(dt)) { return null; }
+        if (!pk.time) { dt.setHours(0, 0, 0, 0); }
+        return dt;
+    }
+    function akValue(dt, time) {
+        var s = dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+        if (!time) { return s; }
+        var off = -dt.getTimezoneOffset(), sg = off < 0 ? '-' : '+';
+        off = Math.abs(off);
+        return s + 'T' + pad(dt.getHours()) + ':' + pad(dt.getMinutes()) + sg + pad(Math.floor(off / 60)) + ':' + pad(off % 60);
+    }
+    /* the date box, with its calendar button when it has one (the button sits next to the box, not in it) */
+    function akBox(input) {
+        var pr = input.closest('[role="presentation"]');
+        if (!pr) { return input; }
+        var sib = pr.nextElementSibling;
+        return sib && sib.querySelector('button[id^="open-calendar"]') ? pr.parentNode : pr;
+    }
+    function akProps(el, test) {
+        for (var f = fiberOf(el), i = 0; f && i < 30; i++, f = f.return) {
+            var p = f.memoizedProps;
+            if (p && typeof f.type !== 'string' && test(p)) { return p; }
+        }
+        return null;
+    }
+    function akTimeInput(input) {
+        var h = akHidden(input), list = h ? h.parentNode.querySelectorAll('input[role="combobox"]') : [];
+        for (var i = 0; i < list.length; i++) { if (list[i] !== input) { return list[i]; } }
+        return null;
+    }
+    /* Written the way a person would: the day as if picked in the picker's own calendar, then the time as if picked
+       in its time list. Calling the form's onChange alone stores the value, but a date-time picker that already had
+       one keeps showing the old date. */
+    function akWrite(input, v) {
+        var pk = akPicker(input);
+        if (!pk) { return; }
+        var dt = v ? strptime(akFmt(pk), v) : null, out = dt ? akValue(dt, pk.time) : '';
+        if (out === (input.__atpAkLast || '')) { return; }
+        input.__atpAkLast = out;
+        var sel = akProps(input, function (p) { return typeof p.onCalendarSelect === 'function' && typeof p.onChange === 'function'; });
+        try {
+            if (!sel) { pk.props.onChange(out); return; }
+            if (dt) { sel.onCalendarSelect({ iso: akValue(dt, false) }); } else { sel.onChange(null, { action: 'clear', removedValues: [] }); }
+        } catch (e) { return; }                                          /* never break Jira */
+        if (!pk.time) { return; }
+        w.setTimeout(function () {                                       /* once React has drawn the new date */
+            var t = akTimeInput(input), tp = t && akProps(t, function (p) { return 'timeFormat' in p && typeof p.onChange === 'function'; });
+            try { if (tp) { tp.onChange(dt ? pad(dt.getHours()) + ':' + pad(dt.getMinutes()) : ''); } } catch (e) { /* ignore */ }
+        }, 60);
+    }
+    function akOpen(input) {
+        var pk = akPicker(input);
+        if (!pk || pk.props.isDisabled || pk.props.disabled) { return false; }
+        var px = input.__atpAk;
+        if (!px) {
+            px = d.createElement('input');
+            px.type = 'text';
+            px.addEventListener('change', function () { akWrite(input, px.value); });
+            input.__atpAk = px;
+        }
+        px.__atpAnchor = akBox(input);
+        var fmt = akFmt(pk), cur = akRead(pk, input);
+        px.setAttribute('data-ifformat', fmt);
+        px.setAttribute('data-showstime', pk.time ? 'true' : 'false');
+        px.value = cur ? strftime(fmt, cur) : '';
+        input.__atpAkLast = cur ? akValue(cur, pk.time) : '';
+        if (!(pop && state && state.input === px)) { open(px, px.__atpAnchor); }
+        return true;
+    }
+    function akInput(t) {
+        var box = t && t.closest && t.closest('[data-atp-ak]');
+        return box ? box.querySelector('input[role="combobox"]') : null;
+    }
+    /* a click or a press on the date part of the picker opens the Jalali picker; the time part stays Jira's */
+    function onAkPointer(e) {
+        var input = akInput(e.target);
+        if (!input) { return false; }
+        e.preventDefault();                                              /* no focus, so the Gregorian menu never opens */
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) { e.stopImmediatePropagation(); }
+        if (e.type === 'click' || e.type === 'mousedown') { akOpen(input); }
+        return true;
+    }
+    function onAkKey(e) {
+        if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== ' ') { return; }
+        var input = akInput(e.target);
+        if (!input || e.target !== input) { return; }
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) { e.stopImmediatePropagation(); }
+        akOpen(input);
+    }
+    function akSweep() {
+        var list = d.querySelectorAll('input[role="combobox"]');
+        for (var i = 0; i < list.length; i++) {
+            var el = list[i];
+            if (el.__atpAkChk) { continue; }
+            el.__atpAkChk = true;
+            if (akPicker(el)) { akBox(el).setAttribute('data-atp-ak', '1'); }
+        }
     }
 
     function wrapCalendarSetup() {
@@ -1032,6 +1176,7 @@
             convertTimes(); watchTextIn(d); watchFrameTexts();
         }
         if (!pickOn() && !dateOn()) { return; }
+        if (pickOn()) { akSweep(); }
         var inputs = d.querySelectorAll('input.datepicker-input, input[id="duedate"], .aui-field-datepicker input, input.trigger-date-picker, input.date-picker[data-ifformat]');
         for (var i = 0; i < inputs.length; i++) {
             if (inputs[i].classList.contains('atp-jdp-disp') || isCompanion(inputs[i])) { continue; }
@@ -1057,6 +1202,7 @@
             d.addEventListener('mousedown', onTrigger, true);            /* before the portal's own mousedown handlers */
             d.addEventListener('focusin', onFocusIn, true);
             d.addEventListener('focus', onFocusIn, true);                 /* jQuery focus handlers bound on the field itself */
+            d.addEventListener('keydown', onAkKey, true);
         }
         d.addEventListener('change', onTimeField, true);
         d.addEventListener('blur', onTimeField, true);
