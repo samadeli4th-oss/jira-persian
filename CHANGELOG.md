@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Assets: date and date-time attributes on the object create and edit forms open the Jalali picker instead of Jira's
+  Gregorian calendar (a click on the date box or its calendar button, or Enter / ↓ / Space in it). The chosen date is
+  written through the form's own date picker, so Assets stores it exactly as before; the time box beside it stays Jira's.
+
 ## 2.0.2.jira11 — date tooltips
 - Date tooltips show two lines: the full Jalali date (with the time, for date-time values) and, below it, the Gregorian
   date in English the way Jira writes it (`20/Dec/26 10:59 AM`, from the instance's own date format). Before, every
